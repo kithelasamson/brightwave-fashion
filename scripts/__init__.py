@@ -1,0 +1,1 @@
+"""BrightWave Fashion management scripts."""
