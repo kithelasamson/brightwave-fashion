@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 
 from models import db
@@ -10,10 +9,19 @@ class Cart(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
 
+    # Optional because customers can shop without registering.
     user_id = db.Column(
         db.Integer,
         db.ForeignKey("users.id"),
-        nullable=False
+        nullable=True
+    )
+
+    # Secure identifier used to retrieve a guest's cart.
+    session_token = db.Column(
+        db.String(64),
+        unique=True,
+        nullable=True,
+        index=True
     )
 
     status = db.Column(
@@ -46,8 +54,18 @@ class Cart(db.Model):
         cascade="all, delete-orphan"
     )
 
-    def __repr__(self):
+    @property
+    def total_quantity(self):
+        return sum(item.quantity for item in self.items)
 
+    @property
+    def subtotal(self):
+        return sum(
+            (item.product.selling_price * item.quantity for item in self.items),
+            start=0
+        )
+
+    def __repr__(self):
         return f"<Cart {self.id}>"
 
 
@@ -109,6 +127,9 @@ class CartItem(db.Model):
         ),
     )
 
-    def __repr__(self):
+    @property
+    def line_total(self):
+        return self.product.selling_price * self.quantity
 
+    def __repr__(self):
         return f"<CartItem {self.product_id}>"

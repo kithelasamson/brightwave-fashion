@@ -1,8 +1,9 @@
-
 from flask import Blueprint
 
-# Main application blueprint
 main = Blueprint("main", __name__)
 
-# Import route definitions after creating the blueprint
 from routes import main_routes
+from routes.admin_routes import admin_bp
+from routes.supplier_routes import supplier_bp
+
+__all__ = ["main", "admin_bp", "supplier_bp"]

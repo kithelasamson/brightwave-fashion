@@ -1,0 +1,79 @@
+{% extends "admin/base.html" %}
+{% block title %}Suppliers{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <span class="eyebrow">SUPPLY NETWORK</span>
+        <h1>Suppliers</h1>
+        <p>Manage your sourcing partners and fulfilment arrangements.</p>
+    </div>
+    <a class="button button-primary" href="{{ url_for('suppliers.new') }}">＋ Register supplier</a>
+</div>
+
+<section class="panel">
+    <form method="GET" action="{{ url_for('suppliers.index') }}" class="toolbar">
+        <div class="search-field">
+            <span>⌕</span>
+            <input type="search" name="q" value="{{ search }}" placeholder="Search business, contact, phone or location">
+        </div>
+        <button class="button button-secondary" type="submit">Search</button>
+        {% if search %}<a class="text-link" href="{{ url_for('suppliers.index') }}">Clear</a>{% endif %}
+        <span class="toolbar-count">{{ suppliers|length }} supplier(s)</span>
+    </form>
+
+    {% if suppliers %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr><th>Business</th><th>Contact</th><th>Location</th><th>Fulfilment</th><th>Verification</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                {% for supplier in suppliers %}
+                <tr>
+                    <td><strong>{{ supplier.business_name }}</strong><br><small>{{ supplier.email or 'No email provided' }}</small></td>
+                    <td>{{ supplier.contact_person or '—' }}<br><small>{{ supplier.phone }}</small></td>
+                    <td>{{ supplier.town or '—' }}{% if supplier.county %}, {{ supplier.county }}{% endif %}<br><small>{{ supplier.country }}</small></td>
+                    <td>{{ supplier.fulfilment_method|replace('_', ' ')|title }}</td>
+                    <td>
+                        {% if supplier.is_verified %}
+                            <span class="status status-active">Verified</span>
+                        {% else %}
+                            <span class="status status-pending">Unverified</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if supplier.is_active %}
+                            <span class="status status-active">Active</span>
+                        {% else %}
+                            <span class="status status-inactive">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="action-group">
+                            <a class="table-action" href="{{ url_for('suppliers.edit', supplier_id=supplier.id) }}">Edit</a>
+                            <form method="POST" action="{{ url_for('suppliers.verify', supplier_id=supplier.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="table-action" type="submit">{{ 'Unverify' if supplier.is_verified else 'Verify' }}</button>
+                            </form>
+                            <form method="POST" action="{{ url_for('suppliers.toggle', supplier_id=supplier.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="table-action" type="submit">{{ 'Deactivate' if supplier.is_active else 'Activate' }}</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <span class="empty-icon">▤</span>
+        <h3>No suppliers found</h3>
+        <p>{% if search %}Try a different search term.{% else %}Register your first supplier to connect products with their source.{% endif %}</p>
+        {% if not search %}<a class="button button-primary" href="{{ url_for('suppliers.new') }}">Register supplier</a>{% endif %}
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

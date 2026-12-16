@@ -1,0 +1,88 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ 'Edit supplier' if supplier else 'Register supplier' }}{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <span class="eyebrow">SUPPLY NETWORK</span>
+        <h1>{{ 'Edit supplier' if supplier else 'Register a supplier' }}</h1>
+        <p>{{ 'Update the supplier contact and fulfilment information.' if supplier else 'Add a business that can supply products to your store.' }}</p>
+    </div>
+    <a class="button button-secondary" href="{{ url_for('suppliers.index') }}">← Back to suppliers</a>
+</div>
+
+<form method="POST"
+      action="{{ url_for('suppliers.edit', supplier_id=supplier.id) if supplier else url_for('suppliers.new') }}"
+      class="form-layout">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <section class="panel form-panel">
+        <div class="panel-heading"><div><h2>Business details</h2><p>Identify the supplier and the person responsible.</p></div></div>
+        <div class="form-grid">
+            <div class="form-field full-width">
+                <label for="business_name">Business name *</label>
+                <input id="business_name" name="business_name" maxlength="150" required value="{{ request.form.get('business_name', supplier.business_name if supplier else '') }}" placeholder="Registered or trading business name">
+            </div>
+            <div class="form-field">
+                <label for="contact_person">Contact person</label>
+                <input id="contact_person" name="contact_person" maxlength="120" value="{{ request.form.get('contact_person', supplier.contact_person if supplier else '') }}" placeholder="Contact person's name">
+            </div>
+            <div class="form-field">
+                <label for="phone">Phone number *</label>
+                <input id="phone" name="phone" maxlength="25" required value="{{ request.form.get('phone', supplier.phone if supplier else '') }}" placeholder="+254 7XX XXX XXX">
+            </div>
+            <div class="form-field full-width">
+                <label for="email">Email address</label>
+                <input id="email" name="email" type="email" maxlength="150" value="{{ request.form.get('email', supplier.email if supplier else '') }}" placeholder="supplier@example.com">
+            </div>
+            <div class="form-field full-width">
+                <label for="address">Street or physical address</label>
+                <input id="address" name="address" maxlength="255" value="{{ request.form.get('address', supplier.address if supplier else '') }}" placeholder="Building, street, market or area">
+            </div>
+        </div>
+    </section>
+
+    <section class="panel form-panel">
+        <div class="panel-heading"><div><h2>Location and fulfilment</h2><p>Where the supplier operates and how orders are delivered.</p></div></div>
+        <div class="form-grid">
+            <div class="form-field">
+                <label for="town">Town or city</label>
+                <input id="town" name="town" maxlength="100" value="{{ request.form.get('town', supplier.town if supplier else '') }}" placeholder="e.g. Mombasa">
+            </div>
+            <div class="form-field">
+                <label for="county">County</label>
+                <input id="county" name="county" maxlength="100" value="{{ request.form.get('county', supplier.county if supplier else '') }}" placeholder="e.g. Mombasa">
+            </div>
+            <div class="form-field">
+                <label for="country">Country *</label>
+                <input id="country" name="country" maxlength="100" required value="{{ request.form.get('country', supplier.country if supplier else 'Kenya') }}">
+            </div>
+            <div class="form-field">
+                <label for="fulfilment_method">Fulfilment method *</label>
+                {% set selected_method = request.form.get('fulfilment_method', supplier.fulfilment_method if supplier else 'manual') %}
+                <select id="fulfilment_method" name="fulfilment_method" required>
+                    <option value="manual" {% if selected_method == 'manual' %}selected{% endif %}>Manual coordination</option>
+                    <option value="supplier_delivery" {% if selected_method == 'supplier_delivery' %}selected{% endif %}>Supplier delivery</option>
+                    <option value="third_party_courier" {% if selected_method == 'third_party_courier' %}selected{% endif %}>Third-party courier</option>
+                    <option value="integrated" {% if selected_method == 'integrated' %}selected{% endif %}>Integrated fulfilment</option>
+                </select>
+            </div>
+            <div class="form-field full-width">
+                <label for="notes">Internal notes</label>
+                <textarea id="notes" name="notes" rows="4" placeholder="Products supplied, pricing agreements, delivery arrangements and other useful notes.">{{ request.form.get('notes', supplier.notes if supplier else '') }}</textarea>
+            </div>
+        </div>
+        <div class="check-row">
+            <label><input type="checkbox" name="can_dropship" {% if request.form.get('can_dropship') == 'on' or (not request.form and supplier and supplier.can_dropship) %}checked{% endif %}> This supplier supports dropshipping</label>
+        </div>
+        {% if supplier %}
+        <p class="form-note">Verification status: <strong>{{ 'Verified' if supplier.is_verified else 'Not verified' }}</strong>. Manage verification from the supplier list.</p>
+        {% endif %}
+    </section>
+
+    <div class="form-actions">
+        <a class="button button-secondary" href="{{ url_for('suppliers.index') }}">Cancel</a>
+        <button class="button button-primary" type="submit">{{ 'Save supplier changes' if supplier else 'Register supplier' }}</button>
+    </div>
+</form>
+{% endblock %}

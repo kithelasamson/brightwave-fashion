@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 
 from models import db
@@ -17,10 +16,19 @@ class Order(db.Model):
         index=True
     )
 
+    # Optional for guest checkout.
     user_id = db.Column(
         db.Integer,
         db.ForeignKey("users.id"),
-        nullable=False
+        nullable=True
+    )
+
+    # Private token used to access a guest order.
+    access_token = db.Column(
+        db.String(64),
+        unique=True,
+        nullable=True,
+        index=True
     )
 
     status = db.Column(
@@ -138,7 +146,6 @@ class Order(db.Model):
     )
 
     def __repr__(self):
-
         return f"<Order {self.order_number}>"
 
 
@@ -224,9 +231,7 @@ class OrderItem(db.Model):
 
     @property
     def line_total(self):
-
         return self.quantity * self.unit_price
 
     def __repr__(self):
-
         return f"<OrderItem {self.product_name}>"

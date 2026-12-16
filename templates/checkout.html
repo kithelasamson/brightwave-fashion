@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}Guest Checkout | BrightWave Fashion{% endblock %}
+
+{% block content %}
+<style>
+.checkout-page {
+    max-width: 1100px;
+    margin: 45px auto 70px;
+    padding: 0 20px;
+}
+.checkout-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 350px;
+    gap: 30px;
+    align-items: start;
+}
+.checkout-panel {
+    padding: 26px;
+    border: 1px solid #e8e8e8;
+    border-radius: 12px;
+    background: white;
+}
+.checkout-panel h2 {
+    margin-top: 0;
+}
+.checkout-form {
+    display: grid;
+    gap: 17px;
+}
+.checkout-form label {
+    display: grid;
+    gap: 7px;
+    font-weight: 600;
+}
+.checkout-form input,
+.checkout-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 7px;
+    font: inherit;
+}
+.checkout-form textarea {
+    min-height: 95px;
+    resize: vertical;
+}
+.checkout-button {
+    padding: 14px 20px;
+    border: 0;
+    border-radius: 7px;
+    background: #171717;
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
+.checkout-summary {
+    padding: 24px;
+    border-radius: 12px;
+    background: #f7f7f7;
+}
+.checkout-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 14px 0;
+}
+.checkout-total {
+    padding-top: 15px;
+    border-top: 1px solid #ddd;
+    font-weight: 700;
+}
+.checkout-message {
+    padding: 12px;
+    margin-bottom: 15px;
+    background: #fff0ef;
+    border-radius: 7px;
+}
+@media(max-width: 760px) {
+    .checkout-layout {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+
+<section class="checkout-page">
+    <h1>Guest Checkout</h1>
+    <p>No account or registration is required.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="checkout-message">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="checkout-layout">
+        <div class="checkout-panel">
+            <h2>Delivery Information</h2>
+
+            <form class="checkout-form" method="POST">
+                <input type="hidden" name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <label>
+                    Full name
+                    <input type="text" name="name" maxlength="150"
+                           autocomplete="name" required>
+                </label>
+
+                <label>
+                    Mobile phone number
+                    <input type="tel" name="phone"
+                           placeholder="0712345678"
+                           autocomplete="tel" required>
+                </label>
+
+                <label>
+                    Delivery address
+                    <input type="text" name="address" maxlength="255"
+                           placeholder="Building, street or estate"
+                           autocomplete="street-address" required>
+                </label>
+
+                <label>
+                    Town
+                    <input type="text" name="town" maxlength="100"
+                           placeholder="e.g. Mombasa" required>
+                </label>
+
+                <label>
+                    County
+                    <input type="text" name="county" maxlength="100"
+                           placeholder="e.g. Mombasa County" required>
+                </label>
+
+                <label>
+                    Additional delivery instructions (optional)
+                    <textarea name="notes" maxlength="2000"></textarea>
+                </label>
+
+                <button class="checkout-button" type="submit">
+                    Place Order
+                </button>
+            </form>
+        </div>
+
+        <aside class="checkout-summary">
+            <h2>Your Order</h2>
+
+            {% for item in items %}
+                <div class="checkout-line">
+                    <span>
+                        {{ item.product.name }} × {{ item.quantity }}
+                        {% if item.selected_size %}
+                            <small>({{ item.selected_size }})</small>
+                        {% endif %}
+                        {% if item.selected_colour %}
+                            <small>{{ item.selected_colour }}</small>
+                        {% endif %}
+                    </span>
+                    <strong>
+                        KSh {{ "{:,.2f}".format((item.product.selling_price * item.quantity)|float) }}
+                    </strong>
+                </div>
+            {% endfor %}
+
+            <div class="checkout-line">
+                <span>Items</span>
+                <span>{{ total_quantity }}</span>
+            </div>
+
+            <div class="checkout-line checkout-total">
+                <span>Subtotal</span>
+                <span>KSh {{ "{:,.2f}".format(subtotal|float) }}</span>
+            </div>
+
+            <p><small>Delivery charges will be confirmed separately.</small></p>
+            <p><small>Payment instructions will be provided after order placement.</small></p>
+        </aside>
+    </div>
+</section>
+{% endblock %}

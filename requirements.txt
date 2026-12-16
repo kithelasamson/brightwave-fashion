@@ -1,10 +1,1 @@
-
-Flask
-Flask-SQLAlchemy
-Flask-Migrate
-Flask-WTF
-WTForms
-python-dotenv
-psycopg[binary]
-email-validator
-gunicorn
+\nFlask\nFlask-SQLAlchemy\nFlask-Migrate\nFlask-WTF\nWTForms\npython-dotenv\npsycopg[binary]\nemail-validator\ngunicorn\nrequests>=2.31,<3.0\n\nrequests>=2.31,<3.0\n

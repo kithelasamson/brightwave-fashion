@@ -72,3 +72,27 @@ class Config:
         os.getenv("FLASK_DEBUG", "0").lower()
         in ("1", "true", "yes")
     )
+
+
+    # Safaricom Daraja M-Pesa configuration.
+    MPESA_ENVIRONMENT = os.getenv("MPESA_ENVIRONMENT", "sandbox").lower()
+
+    if MPESA_ENVIRONMENT not in ("sandbox", "production"):
+        raise RuntimeError("MPESA_ENVIRONMENT must be sandbox or production.")
+
+    MPESA_BASE_URL = os.getenv(
+        "MPESA_BASE_URL",
+        "https://sandbox.safaricom.co.ke"
+        if MPESA_ENVIRONMENT == "sandbox"
+        else "https://api.safaricom.co.ke"
+    ).rstrip("/")
+
+    MPESA_CONSUMER_KEY = os.getenv("MPESA_CONSUMER_KEY", "")
+    MPESA_CONSUMER_SECRET = os.getenv("MPESA_CONSUMER_SECRET", "")
+    MPESA_SHORTCODE = os.getenv("MPESA_SHORTCODE", "")
+    MPESA_PASSKEY = os.getenv("MPESA_PASSKEY", "")
+    MPESA_CALLBACK_URL = os.getenv("MPESA_CALLBACK_URL", "")
+    MPESA_TRANSACTION_TYPE = os.getenv(
+        "MPESA_TRANSACTION_TYPE",
+        "CustomerPayBillOnline"
+    )

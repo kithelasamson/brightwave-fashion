@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administrator Login | BrightWave Fashion</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+</head>
+<body class="login-body">
+    <main class="login-layout">
+        <section class="login-intro">
+            <a class="login-brand" href="{{ url_for('main.home') }}">
+                <span class="brand-mark">B</span>
+                <span>BrightWave <small>FASHION</small></span>
+            </a>
+            <div class="login-message">
+                <span class="eyebrow">THE BUSINESS BEHIND THE STYLE</span>
+                <h1>Manage your store.<br><em>Move your vision forward.</em></h1>
+                <p>One workspace for products, suppliers and inventory management.</p>
+            </div>
+            <div class="login-intro-footer">© 2026 BrightWave Fashion. All rights reserved.</div>
+        </section>
+
+        <section class="login-panel">
+            <div class="login-card">
+                <span class="eyebrow">ADMINISTRATION</span>
+                <h2>Welcome back</h2>
+                <p class="muted">Sign in to access your store management workspace.</p>
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="flash-stack">
+                            {% for category, message in messages %}
+                                <div class="flash-message flash-{{ category }}">{{ message }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+
+                <form method="POST" action="{{ url_for('admin.login') }}" class="admin-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label for="email">Email address</label>
+                    <input id="email" name="email" type="email" autocomplete="username"
+                           placeholder="admin@example.com" required>
+                    <label for="password">Password</label>
+                    <input id="password" name="password" type="password"
+                           autocomplete="current-password" placeholder="Enter your password" required>
+                    <button class="button button-primary button-full" type="submit">Sign in to dashboard</button>
+                </form>
+                <a class="back-link" href="{{ url_for('main.home') }}">← Back to storefront</a>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

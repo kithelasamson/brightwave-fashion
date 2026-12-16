@@ -1,0 +1,458 @@
+
+import re
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from sqlalchemy.exc import IntegrityError
+from werkzeug.utils import secure_filename
+
+from models import (
+    db,
+    Admin,
+    Product,
+    Category,
+    Supplier,
+    Inventory,
+)
+from services.decorators import admin_required
+
+
+admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+ALLOWED_IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
+MAX_IMAGE_SIZE = 5 * 1024 * 1024
+
+
+def parse_list(value):
+    """Convert comma-separated values into a unique list."""
+    return list(dict.fromkeys(
+        item.strip()
+        for item in (value or "").split(",")
+        if item.strip()
+    ))
+
+
+def create_unique_slug(name, product_id=None):
+    """Generate a unique URL-friendly product slug."""
+    base_slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    base_slug = base_slug[:180] or "product"
+    slug = base_slug
+    counter = 2
+
+    while True:
+        query = Product.query.filter_by(slug=slug)
+
+        if product_id is not None:
+            query = query.filter(Product.id != product_id)
+
+        if query.first() is None:
+            return slug
+
+        suffix = f"-{counter}"
+        slug = f"{base_slug[:200 - len(suffix)]}{suffix}"
+        counter += 1
+
+
+def save_product_image(image):
+    """Validate and save a product image."""
+    original_name = secure_filename(image.filename or "")
+    extension = original_name.rsplit(".", 1)[-1].lower() if "." in original_name else ""
+
+    if extension not in ALLOWED_IMAGE_EXTENSIONS:
+        raise ValueError("Use a JPG, JPEG, PNG or WebP product image.")
+
+    image.stream.seek(0, 2)
+    size = image.stream.tell()
+    image.stream.seek(0)
+
+    if size == 0 or size > MAX_IMAGE_SIZE:
+        raise ValueError("The image must be between 1 byte and 5 MB.")
+
+    header = image.stream.read(12)
+    image.stream.seek(0)
+
+    is_jpeg = header.startswith(b"\xff\xd8\xff")
+    is_png = header.startswith(b"\x89PNG\r\n\x1a\n")
+    is_webp = (
+        len(header) >= 12
+        and header[:4] == b"RIFF"
+        and header[8:12] == b"WEBP"
+    )
+
+    if not (is_jpeg or is_png or is_webp):
+        raise ValueError("The uploaded file is not a valid supported image.")
+
+    if extension in {"jpg", "jpeg"} and not is_jpeg:
+        raise ValueError("The image extension does not match its file type.")
+    if extension == "png" and not is_png:
+        raise ValueError("The image extension does not match its file type.")
+    if extension == "webp" and not is_webp:
+        raise ValueError("The image extension does not match its file type.")
+
+    filename = f"{uuid.uuid4().hex}.{extension}"
+    upload_folder = Path(current_app.static_folder) / "uploads" / "products"
+    upload_folder.mkdir(parents=True, exist_ok=True)
+
+    image.save(upload_folder / filename)
+
+    return f"uploads/products/{filename}"
+
+
+def remove_product_image(image_url):
+    """Remove only files inside the product upload directory."""
+    if not image_url:
+        return
+
+    upload_folder = (
+        Path(current_app.static_folder) / "uploads" / "products"
+    ).resolve()
+
+    image_path = (Path(current_app.static_folder) / image_url).resolve()
+
+    try:
+        image_path.relative_to(upload_folder)
+    except ValueError:
+        return
+
+    if image_path.is_file():
+        image_path.unlink()
+
+
+def process_product_form(product=None):
+    """Validate submitted product details and prepare the product record."""
+    name = request.form.get("name", "").strip()
+    sku = request.form.get("sku", "").strip().upper()
+    description = request.form.get("description", "").strip()
+
+    if not name or not sku:
+        raise ValueError("Product name and SKU are required.")
+
+    if len(name) > 180 or len(sku) > 80:
+        raise ValueError("Product name or SKU is too long.")
+
+    try:
+        selling_price = Decimal(
+            request.form.get("selling_price", "").strip()
+        )
+        supplier_price = Decimal(
+            request.form.get("supplier_price", "").strip()
+        )
+    except InvalidOperation:
+        raise ValueError("Enter valid product prices.")
+
+    if (
+        not selling_price.is_finite()
+        or not supplier_price.is_finite()
+        or selling_price <= 0
+        or supplier_price < 0
+    ):
+        raise ValueError(
+            "Selling price must be positive and supplier price cannot be negative."
+        )
+
+    if (
+        selling_price.as_tuple().exponent < -2
+        or supplier_price.as_tuple().exponent < -2
+        or selling_price >= Decimal("10000000000")
+        or supplier_price >= Decimal("10000000000")
+    ):
+        raise ValueError(
+            "Prices must have at most two decimal places and fit the supported range."
+        )
+
+    category_id = request.form.get("category_id", type=int)
+    supplier_id = request.form.get("supplier_id", type=int)
+
+    category = db.session.get(Category, category_id) if category_id else None
+    supplier = db.session.get(Supplier, supplier_id) if supplier_id else None
+
+    if not category or not category.is_active:
+        raise ValueError("Select an active product category.")
+
+    if not supplier or not supplier.is_active:
+        raise ValueError("Select an active supplier.")
+
+    duplicate_sku = Product.query.filter_by(sku=sku)
+
+    if product:
+        duplicate_sku = duplicate_sku.filter(Product.id != product.id)
+
+    if duplicate_sku.first():
+        raise ValueError("This product SKU already exists.")
+
+    stock_text = request.form.get("supplier_stock", "0").strip()
+    reorder_text = request.form.get("reorder_level", "2").strip()
+
+    try:
+        stock = int(stock_text)
+        reorder_level = int(reorder_text)
+    except ValueError:
+        raise ValueError("Stock and reorder level must be whole numbers.")
+
+    if not 0 <= stock <= 1000000:
+        raise ValueError("Supplier stock must be between 0 and 1,000,000.")
+
+    if not 0 <= reorder_level <= 1000000:
+        raise ValueError("Reorder level must be between 0 and 1,000,000.")
+
+    image = request.files.get("image")
+    new_image_url = None
+
+    if image and image.filename:
+        new_image_url = save_product_image(image)
+
+    if product is None:
+        product = Product()
+
+    old_image_url = product.image_url
+
+    product.name = name
+    product.slug = create_unique_slug(name, product.id)
+    product.sku = sku
+    product.description = description
+    product.selling_price = selling_price
+    product.supplier_price = supplier_price
+    product.currency = "KES"
+    product.category = category
+    product.supplier = supplier
+    product.available_sizes = parse_list(
+        request.form.get("available_sizes", "")
+    )
+    product.available_colours = parse_list(
+        request.form.get("available_colours", "")
+    )
+    product.is_active = request.form.get("is_active") == "on"
+    product.is_featured = request.form.get("is_featured") == "on"
+
+    if new_image_url:
+        product.image_url = new_image_url
+
+    if product.inventory:
+        inventory = product.inventory
+        inventory.supplier = supplier
+        inventory.supplier_stock = stock
+        inventory.reorder_level = reorder_level
+        inventory.last_verified_at = datetime.now(timezone.utc)
+    else:
+        product.inventory = Inventory(
+            supplier=supplier,
+            supplier_stock=stock,
+            reserved_stock=0,
+            reorder_level=reorder_level,
+            last_verified_at=datetime.now(timezone.utc),
+        )
+
+    db.session.add(product)
+    db.session.flush()
+
+    return product, old_image_url if new_image_url else None
+
+
+@admin_bp.route("/login", methods=["GET", "POST"])
+def login():
+    """Authenticate an administrator."""
+    if session.get("admin_id"):
+        return redirect(url_for("admin.dashboard"))
+
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+
+        admin = Admin.query.filter_by(email=email).first()
+
+        if (
+            admin
+            and admin.is_active
+            and admin.role == "admin"
+            and admin.check_password(password)
+        ):
+            session.clear()
+            session["admin_id"] = admin.id
+            session.permanent = True
+
+            admin.last_login = datetime.now(timezone.utc)
+            db.session.commit()
+
+            flash("Welcome back to BrightWave Fashion.", "success")
+            return redirect(url_for("admin.dashboard"))
+
+        flash("Invalid email or password, or this account is inactive.", "danger")
+
+    return render_template("admin/login.html")
+
+
+@admin_bp.route("/logout", methods=["POST"])
+@admin_required
+def logout():
+    """End the administrator session."""
+    session.clear()
+    flash("You have been logged out.", "success")
+    return redirect(url_for("admin.login"))
+
+
+@admin_bp.route("/dashboard")
+@admin_required
+def dashboard():
+    """Display the administration overview."""
+    return render_template(
+        "admin/dashboard.html",
+        admin=g.current_admin,
+        total_products=Product.query.count(),
+        active_products=Product.query.filter_by(is_active=True).count(),
+        total_categories=Category.query.count(),
+        total_suppliers=Supplier.query.count(),
+        low_stock_count=Inventory.query.filter(
+            Inventory.supplier_stock - Inventory.reserved_stock
+            <= Inventory.reorder_level
+        ).count(),
+        recent_products=Product.query.order_by(
+            Product.created_at.desc()
+        ).limit(5).all(),
+    )
+
+
+@admin_bp.route("/products")
+@admin_required
+def products():
+    """List and search products."""
+    search = request.args.get("q", "").strip()
+
+    query = Product.query
+
+    if search:
+        query = query.filter(
+            db.or_(
+                Product.name.ilike(f"%{search}%"),
+                Product.sku.ilike(f"%{search}%"),
+            )
+        )
+
+    product_list = query.order_by(Product.created_at.desc()).all()
+
+    return render_template(
+        "admin/products.html",
+        products=product_list,
+        search=search,
+    )
+
+
+@admin_bp.route("/products/new", methods=["GET", "POST"])
+@admin_required
+def new_product():
+    """Create a product and its inventory record."""
+    if request.method == "POST":
+        try:
+            product, old_image_url = process_product_form()
+            db.session.commit()
+
+            flash("Product created successfully.", "success")
+            return redirect(url_for("admin.products"))
+
+        except ValueError as error:
+            db.session.rollback()
+            flash(str(error), "danger")
+
+        except IntegrityError:
+            db.session.rollback()
+            flash("A product with those details already exists.", "danger")
+
+    return render_template(
+        "admin/product_form.html",
+        product=None,
+        categories=Category.query.filter_by(is_active=True).order_by(
+            Category.name
+        ).all(),
+        suppliers=Supplier.query.filter_by(is_active=True).order_by(
+            Supplier.business_name
+        ).all(),
+    )
+
+
+@admin_bp.route(
+    "/products/<int:product_id>/edit",
+    methods=["GET", "POST"]
+)
+@admin_required
+def edit_product(product_id):
+    """Edit an existing product and its inventory."""
+    product = db.get_or_404(Product, product_id)
+
+    if request.method == "POST":
+        try:
+            product, old_image_url = process_product_form(product)
+            db.session.commit()
+
+            if old_image_url:
+                remove_product_image(old_image_url)
+
+            flash("Product updated successfully.", "success")
+            return redirect(url_for("admin.products"))
+
+        except ValueError as error:
+            db.session.rollback()
+            flash(str(error), "danger")
+
+        except IntegrityError:
+            db.session.rollback()
+            flash("A product with those details already exists.", "danger")
+
+    return render_template(
+        "admin/product_form.html",
+        product=product,
+        categories=Category.query.filter(
+            Category.is_active.is_(True)
+            | (Category.id == product.category_id)
+        ).order_by(Category.name).all(),
+        suppliers=Supplier.query.filter(
+            Supplier.is_active.is_(True)
+            | (Supplier.id == product.supplier_id)
+        ).order_by(Supplier.business_name).all(),
+    )
+
+
+@admin_bp.route(
+    "/products/<int:product_id>/toggle",
+    methods=["POST"]
+)
+@admin_required
+def toggle_product(product_id):
+    """Activate or deactivate a product."""
+    product = db.get_or_404(Product, product_id)
+    product.is_active = not product.is_active
+
+    db.session.commit()
+
+    flash(
+        "Product activated." if product.is_active else "Product deactivated.",
+        "success",
+    )
+    return redirect(url_for("admin.products"))
+
+
+@admin_bp.route(
+    "/products/<int:product_id>/delete",
+    methods=["POST"]
+)
+@admin_required
+def delete_product(product_id):
+    """Archive a product instead of permanently deleting its records."""
+    product = db.get_or_404(Product, product_id)
+    product.is_active = False
+
+    db.session.commit()
+
+    flash("Product archived successfully.", "success")
+    return redirect(url_for("admin.products"))

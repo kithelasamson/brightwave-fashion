@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Order {{ order.order_number }} | BrightWave Fashion{% endblock %}
+
+{% block content %}
+<style>
+.tracking-page {
+    max-width: 850px;
+    margin: 55px auto 80px;
+    padding: 0 20px;
+}
+.tracking-panel {
+    padding: 30px;
+    border: 1px solid #e8e8e8;
+    border-radius: 12px;
+}
+.tracking-success {
+    padding: 18px;
+    margin-bottom: 25px;
+    border-radius: 8px;
+    background: #edf8ef;
+}
+.tracking-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 12px 0;
+    border-bottom: 1px solid #eee;
+}
+.tracking-item {
+    padding: 14px 0;
+    border-bottom: 1px solid #eee;
+}
+.tracking-total {
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+</style>
+
+<section class="tracking-page">
+    <div class="tracking-panel">
+        <div class="tracking-success">
+            <h1>Thank you for your order!</h1>
+            <p>Your order has been received successfully.</p>
+        </div>
+
+        <h2>Order Details</h2>
+
+        <div class="tracking-row">
+            <span>Order number</span>
+            <strong>{{ order.order_number }}</strong>
+        </div>
+
+        <div class="tracking-row">
+            <span>Order status</span>
+            <strong>{{ order.status|replace('_', ' ')|title }}</strong>
+        </div>
+
+        <div class="tracking-row">
+            <span>Payment status</span>
+            <strong>{{ order.payment_status|title }}</strong>
+        </div>
+
+        <div class="tracking-row">
+            <span>Customer</span>
+            <strong>{{ order.shipping_name }}</strong>
+        </div>
+
+        <div class="tracking-row">
+            <span>Phone</span>
+            <strong>{{ order.shipping_phone }}</strong>
+        </div>
+
+        <div class="tracking-row">
+            <span>Delivery address</span>
+            <strong>
+                {{ order.shipping_address }},
+                {{ order.shipping_town }},
+                {{ order.shipping_county }}
+            </strong>
+        </div>
+
+        <h2>Ordered Products</h2>
+
+        {% for item in order.items %}
+            <div class="tracking-item">
+                <strong>{{ item.product_name }}</strong>
+                <p>SKU: {{ item.product_sku }}</p>
+                <p>Quantity: {{ item.quantity }}</p>
+                {% if item.selected_size %}
+                    <p>Size: {{ item.selected_size }}</p>
+                {% endif %}
+                {% if item.selected_colour %}
+                    <p>Colour: {{ item.selected_colour }}</p>
+                {% endif %}
+                <p>
+                    KSh {{ "{:,.2f}".format(item.line_total|float) }}
+                </p>
+            </div>
+        {% endfor %}
+
+        <div class="tracking-row tracking-total">
+            <span>Order total</span>
+            <span>KSh {{ "{:,.2f}".format(order.total_amount|float) }}</span>
+        </div>
+
+        <p>
+            Keep this private order-tracking link safe. Anyone with the link
+            can view these order details.
+        </p>
+
+        <a href="{{ url_for('main.home') }}">Return to BrightWave Fashion</a>
+    </div>
+</section>
+{% endblock %}

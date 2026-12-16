@@ -1,0 +1,99 @@
+{% extends "admin/base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <span class="eyebrow">OVERVIEW</span>
+        <h1>Good day, {{ admin.full_name.split()[0] }}.</h1>
+        <p>Here's what's happening across your store.</p>
+    </div>
+    <a class="button button-primary" href="{{ url_for('admin.new_product') }}">＋ Add product</a>
+</div>
+
+<div class="stats-grid">
+    <article class="stat-card">
+        <span class="stat-label">Total products</span>
+        <strong>{{ total_products }}</strong>
+        <span class="stat-note">Products in your catalogue</span>
+    </article>
+    <article class="stat-card">
+        <span class="stat-label">Active products</span>
+        <strong>{{ active_products }}</strong>
+        <span class="stat-note">Visible in your catalogue</span>
+    </article>
+    <article class="stat-card">
+        <span class="stat-label">Suppliers</span>
+        <strong>{{ total_suppliers }}</strong>
+        <span class="stat-note">Registered suppliers</span>
+    </article>
+    <article class="stat-card stat-warning">
+        <span class="stat-label">Low stock alerts</span>
+        <strong>{{ low_stock_count }}</strong>
+        <span class="stat-note">At or below reorder level</span>
+    </article>
+</div>
+
+<div class="content-grid">
+    <section class="panel">
+        <div class="panel-heading">
+            <div>
+                <h2>Recently added products</h2>
+                <p>Your latest catalogue additions</p>
+            </div>
+            <a class="text-link" href="{{ url_for('admin.products') }}">View all →</a>
+        </div>
+
+        {% if recent_products %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Product</th><th>SKU</th><th>Price</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    {% for product in recent_products %}
+                    <tr>
+                        <td>
+                            <div class="product-cell">
+                                {% if product.image_url %}
+                                    <img src="{{ url_for('static', filename=product.image_url) }}" alt="">
+                                {% else %}
+                                    <span class="product-placeholder">B</span>
+                                {% endif %}
+                                <span>{{ product.name }}</span>
+                            </div>
+                        </td>
+                        <td>{{ product.sku }}</td>
+                        <td>KSh {{ "%.2f"|format(product.selling_price) }}</td>
+                        <td>
+                            {% if product.is_active %}
+                                <span class="status status-active">Active</span>
+                            {% else %}
+                                <span class="status status-inactive">Inactive</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <div class="empty-state">
+                <span class="empty-icon">◇</span>
+                <h3>Your catalogue is ready to grow</h3>
+                <p>Add your first product to begin building your store.</p>
+                <a class="button button-primary" href="{{ url_for('admin.new_product') }}">Add your first product</a>
+            </div>
+        {% endif %}
+    </section>
+
+    <aside class="panel quick-panel">
+        <h2>Quick actions</h2>
+        <p>Common store management tasks.</p>
+        <a class="quick-action" href="{{ url_for('admin.new_product') }}"><span>＋</span><div><strong>Add a product</strong><small>Expand your catalogue</small></div><b>→</b></a>
+        <a class="quick-action" href="{{ url_for('admin.products') }}"><span>◇</span><div><strong>Manage products</strong><small>Edit prices and stock</small></div><b>→</b></a>
+        <a class="quick-action" href="{{ url_for('suppliers.new') }}"><span>＋</span><div><strong>Register supplier</strong><small>Add a supply partner</small></div><b>→</b></a>
+        <a class="quick-action" href="{{ url_for('suppliers.index') }}"><span>▤</span><div><strong>View suppliers</strong><small>Manage supplier records</small></div><b>→</b></a>
+    </aside>
+</div>
+{% endblock %}

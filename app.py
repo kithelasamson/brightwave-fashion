@@ -1,9 +1,8 @@
-
 from flask import Flask, render_template
 
 from config import Config
 from models import db, migrate, csrf
-from routes import main
+from routes import main, admin_bp, supplier_bp
 
 
 def create_app(config_class=Config):
@@ -15,17 +14,15 @@ def create_app(config_class=Config):
 
     app.config.from_object(config_class)
 
-    # Initialise application extensions.
     db.init_app(app)
-
     migrate.init_app(app, db)
-
     csrf.init_app(app)
 
-    # Register application blueprints.
+    # Register public and administration routes.
     app.register_blueprint(main)
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(supplier_bp)
 
-    # Register error handlers.
     @app.errorhandler(404)
     def page_not_found(error):
         return render_template("errors/404.html"), 404
