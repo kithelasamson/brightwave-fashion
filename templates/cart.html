@@ -35,11 +35,18 @@
     border-radius: 12px;
     background: #fff;
 }
-.cart-item img {
+.cart-item img,
+.cart-image-placeholder {
     width: 125px;
     height: 145px;
     object-fit: cover;
     border-radius: 8px;
+}
+.cart-image-placeholder {
+    background: #eee;
+    display: grid;
+    place-items: center;
+    color: #666;
 }
 .cart-item h3 {
     margin: 4px 0 8px;
@@ -64,16 +71,18 @@
     display: inline-block;
     border: 0;
     border-radius: 6px;
-    padding: 10px 16px;
+    padding: 12px 18px;
     background: #171717;
     color: #fff;
     cursor: pointer;
     text-decoration: none;
+    text-align: center;
 }
-.cart-remove {
-    background: transparent;
-    color: #b42318;
-    padding-left: 0;
+.cart-button:hover {
+    background: #333;
+}
+.cart-button-secondary {
+    background: #555;
 }
 .cart-summary {
     padding: 25px;
@@ -93,6 +102,10 @@
     border-bottom: 1px solid #ddd;
     font-weight: 700;
 }
+.cart-summary .cart-button {
+    width: 100%;
+    box-sizing: border-box;
+}
 .cart-empty {
     padding: 65px 20px;
     text-align: center;
@@ -108,6 +121,10 @@
 .cart-notice.error {
     background: #fff0ef;
 }
+.cart-continue {
+    display: inline-block;
+    margin-top: 20px;
+}
 @media (max-width: 760px) {
     .cart-layout {
         grid-template-columns: 1fr;
@@ -117,7 +134,8 @@
         gap: 13px;
         padding: 12px;
     }
-    .cart-item img {
+    .cart-item img,
+    .cart-image-placeholder {
         width: 95px;
         height: 120px;
     }
@@ -144,17 +162,23 @@
                 {% for item in items %}
                     <article class="cart-item">
                         {% if item.product.image_url %}
-                            <img src="{{ url_for('static', filename=item.product.image_url.replace('static/', '')) if item.product.image_url.startswith('static/') else item.product.image_url }}"
-                                 alt="{{ item.product.name }}">
+                            <img
+                                src="{{ url_for('static', filename=item.product.image_url.replace('static/', '')) if item.product.image_url.startswith('static/') else item.product.image_url }}"
+                                alt="{{ item.product.name }}"
+                            >
                         {% else %}
-                            <div style="background:#eee; border-radius:8px; display:grid; place-items:center;">
+                            <div class="cart-image-placeholder">
                                 No image
                             </div>
                         {% endif %}
 
                         <div>
                             <h3>{{ item.product.name }}</h3>
-                            <p><strong>KSh {{ "{:,.2f}".format(item.product.selling_price|float) }}</strong></p>
+
+                            <p>
+                                Unit price:
+                                <strong>KSh {{ "{:,.2f}".format(item.product.selling_price|float) }}</strong>
+                            </p>
 
                             {% if item.selected_size %}
                                 <p>Size: {{ item.selected_size }}</p>
@@ -164,30 +188,70 @@
                                 <p>Colour: {{ item.selected_colour }}</p>
                             {% endif %}
 
-                            <p>Line total:
+                            <p>
+                                Line total:
                                 <strong>KSh {{ "{:,.2f}".format((item.product.selling_price * item.quantity)|float) }}</strong>
                             </p>
 
-                            <div class="cart-actions">
-                                <form method="POST"
-                                      action="{{ url_for('main.update_cart', item_id=item.id) }}">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <input type="number" name="quantity"
-                                           value="{{ item.quantity }}" min="1" max="20"
-                                           aria-label="Quantity">
-                                    <a class="btn btn-primary" href="{{ url_for('main.checkout') }}">Proceed to Checkout</a>
+                            <form
+                                method="POST"
+                                action="{{ url_for('main.update_cart', item_id=item.id) }}"
+                                class="cart-actions"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrf_token() }}"
+                                >
 
-                <p style="margin-top:18px;">
-                    <a href="{{ url_for('main.home') }}">Continue shopping</a>
-                </p>
+                                <label>
+                                    Quantity:
+                                    <input
+                                        type="number"
+                                        name="quantity"
+                                        value="{{ item.quantity }}"
+                                        min="1"
+                                        max="20"
+                                        required
+                                        aria-label="Quantity"
+                                    >
+                                </label>
+
+                                <button type="submit" class="cart-button cart-button-secondary">
+                                    Update Cart
+                                </button>
+                            </form>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+
+            <aside class="cart-summary">
+                <h2>Order Summary</h2>
+
+                <div class="cart-total">
+                    <span>Subtotal</span>
+                    <span>KSh {{ "{:,.2f}".format(subtotal|float) }}</span>
+                </div>
+
+                <p>Delivery charges, if applicable, will be confirmed during checkout.</p>
+
+                <a class="cart-button" href="{{ url_for('main.checkout') }}">
+                    Proceed to Checkout
+                </a>
+
+                <a class="cart-continue" href="{{ url_for('main.shop') }}">
+                    Continue Shopping
+                </a>
             </aside>
         </div>
     {% else %}
         <div class="cart-empty">
             <h2>Your cart is currently empty.</h2>
             <p>Discover something you love from our collections.</p>
-            <a class="cart-button" href="{{ url_for('main.home') }}">
-                Continue Shopping
+
+            <a class="cart-button" href="{{ url_for('main.shop') }}">
+                Browse Products
             </a>
         </div>
     {% endif %}

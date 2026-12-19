@@ -49,11 +49,11 @@
 
                 <a href="{{ url_for('main.home') }}">Home</a>
 
-                <a href="#men">Men</a>
+                <a href="{{ url_for('main.shop', category=1) }}">Men</a>
 
-                <a href="#women">Women</a>
+                <a href="{{ url_for('main.shop', category=2) }}">Women</a>
 
-                <a href="#collections">Collections</a>
+                <a href="{{ url_for('main.shop') }}">Collections</a>
 
                 <a href="{{ url_for('main.about') }}">About</a>
 
@@ -63,7 +63,7 @@
 
             <div class="nav-actions">
 
-                <a href="#collections" class="nav-shop">
+                <a href="{{ url_for('main.shop') }}" class="nav-shop">
                     Shop Now
                 </a>
 
@@ -103,9 +103,9 @@
                 <h3>Explore</h3>
 
                 <a href="{{ url_for('main.home') }}">Home</a>
-                <a href="#men">Men</a>
-                <a href="#women">Women</a>
-                <a href="#collections">Collections</a>
+                <a href="{{ url_for('main.shop', category=1) }}">Men</a>
+                <a href="{{ url_for('main.shop', category=2) }}">Women</a>
+                <a href="{{ url_for('main.shop') }}">Collections</a>
 
             </div>
 

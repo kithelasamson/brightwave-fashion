@@ -1,0 +1,257 @@
+
+{% extends "base.html" %}
+
+{% block title %}BrightWave Fashion | Style Without Boundaries{% endblock %}
+
+{% block content %}
+
+<section class="hero">
+
+    <div class="hero-background"></div>
+
+    <div class="container hero-content">
+
+        <div class="hero-text">
+
+            <span class="eyebrow">
+                THE NEW STANDARD OF STYLE
+            </span>
+
+            <h1>
+                STYLE THAT
+                <span>DEFINES YOU.</span>
+            </h1>
+
+            <p>
+                Discover fashion that speaks your language.
+                Explore contemporary styles for men and women
+                and express your individuality with BrightWave Fashion.
+            </p>
+
+            <div class="hero-buttons">
+
+                <a href="#collections" class="btn btn-primary">
+                    Explore Collection
+                </a>
+
+                <a href="{{ url_for('main.about') }}"
+                   class="btn btn-outline">
+                    Discover Our Story
+                </a>
+
+            </div>
+
+            <div class="hero-statistics">
+
+                <div>
+                    <strong>MEN</strong>
+                    <span>Contemporary Style</span>
+                </div>
+
+                <div>
+                    <strong>WOMEN</strong>
+                    <span>Modern Elegance</span>
+                </div>
+
+                <div>
+                    <strong>KENYA</strong>
+                    <span>Our Beginning</span>
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="hero-image-wrapper">
+
+            <img
+                src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=1000"
+                alt="Contemporary fashion collection"
+                class="hero-image"
+            >
+
+            <div class="floating-card">
+                <span>BRIGHTWAVE</span>
+                <strong>NEW COLLECTION</strong>
+                <small>Style Without Boundaries</small>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="hero-decoration">
+        BW.
+    </div>
+
+</section>
+
+
+<section class="benefits-section">
+
+    <div class="container benefits-grid">
+
+        <div class="benefit">
+            <span class="benefit-icon">✦</span>
+            <div>
+                <h3>Curated Fashion</h3>
+                <p>Styles selected with care.</p>
+            </div>
+        </div>
+
+        <div class="benefit">
+            <span class="benefit-icon">◇</span>
+            <div>
+                <h3>Convenient Shopping</h3>
+                <p>Shop from wherever you are.</p>
+            </div>
+        </div>
+
+        <div class="benefit">
+            <span class="benefit-icon">↗</span>
+            <div>
+                <h3>Customer Focused</h3>
+                <p>Fashion and service together.</p>
+            </div>
+        </div>
+
+    </div>
+
+</section>
+
+
+<section class="collections-section" id="collections">
+
+    <div class="container">
+
+        <div class="section-heading">
+
+            <span class="eyebrow">EXPLORE OUR WORLD</span>
+
+            <h2>Find Your <span>Expression.</span></h2>
+
+            <p>
+                Explore collections designed to complement
+                your lifestyle and personal style.
+            </p>
+
+        </div>
+
+
+        <div class="collection-grid">
+
+            <article class="collection-card" id="men">
+
+                <img
+                    src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=900"
+                    alt="Men's contemporary fashion"
+                    loading="lazy"
+                >
+
+                <div class="collection-overlay">
+
+                    <span>THE MODERN GENTLEMAN</span>
+
+                    <h3>Men's Collection</h3>
+
+                    <a href="#contact">Explore Collection →</a>
+
+                </div>
+
+            </article>
+
+
+            <article class="collection-card" id="women">
+
+                <img
+                    src="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=900"
+                    alt="Women's contemporary fashion"
+                    loading="lazy"
+                >
+
+                <div class="collection-overlay">
+
+                    <span>EFFORTLESS ELEGANCE</span>
+
+                    <h3>Women's Collection</h3>
+
+                    <a href="#contact">Explore Collection →</a>
+
+                </div>
+
+            </article>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<section class="story-section">
+
+    <div class="container story-grid">
+
+        <div class="story-image">
+
+            <img
+                src="https://images.unsplash.com/photo-1445205170230-053b83016050?w=1000"
+                alt="Fashion clothing collection"
+                loading="lazy"
+            >
+
+        </div>
+
+        <div class="story-content">
+
+            <span class="eyebrow">OUR PHILOSOPHY</span>
+
+            <h2>
+                Fashion Is More
+                Than What You Wear.
+            </h2>
+
+            <p>
+                At BrightWave Fashion, we believe personal style
+                is a powerful expression of individuality.
+
+                Our mission is to make discovering your next
+                favourite look simple, inspiring and accessible.
+            </p>
+
+            <a href="{{ url_for('main.about') }}"
+               class="text-link">
+                Discover BrightWave →
+            </a>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<section class="newsletter-section">
+
+    <div class="container newsletter-content">
+
+        <span class="eyebrow">STAY IN STYLE</span>
+
+        <h2>Be Part of the BrightWave Experience.</h2>
+
+        <p>
+            Follow our journey and discover new fashion collections.
+        </p>
+
+        <a href="https://www.instagram.com/"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="btn btn-primary">
+            Follow Our Journey
+        </a>
+
+    </div>
+
+</section>
+
+{% endblock %}

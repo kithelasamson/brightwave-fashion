@@ -2,7 +2,7 @@ from flask import Flask, render_template
 
 from config import Config
 from models import db, migrate, csrf
-from routes import main, admin_bp, supplier_bp
+from routes import main, admin_bp, supplier_bp, payment_bp
 
 
 def create_app(config_class=Config):
@@ -22,6 +22,7 @@ def create_app(config_class=Config):
     app.register_blueprint(main)
     app.register_blueprint(admin_bp)
     app.register_blueprint(supplier_bp)
+    app.register_blueprint(payment_bp)
 
     @app.errorhandler(404)
     def page_not_found(error):

@@ -35,7 +35,24 @@
     font-size: 1.2rem;
     font-weight: 700;
 }
+
+.tracking-message {
+    padding: 12px;
+    margin: 15px 0;
+    border-radius: 7px;
+    background: #f3f4f6;
+}
+.tracking-pay-button {
+    padding: 14px 20px;
+    border: 0;
+    border-radius: 7px;
+    background: #16834a;
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
 </style>
+
 
 <section class="tracking-page">
     <div class="tracking-panel">
@@ -60,6 +77,32 @@
             <span>Payment status</span>
             <strong>{{ order.payment_status|title }}</strong>
         </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <p class="tracking-message">{{ message }}</p>
+            {% endfor %}
+        {% endwith %}
+
+        {% if order.payment_status != "paid" %}
+            <form method="POST"
+                  action="{{ url_for('payments.initiate_mpesa',
+                  order_number=order.order_number,
+                  access_token=order.access_token) }}">
+                <input type="hidden" name="csrf_token"
+                       value="{{ csrf_token() }}">
+                <button type="submit" class="tracking-pay-button">
+                    Pay KSh {{ "{:,.2f}".format(order.total_amount|float) }}
+                    with M-Pesa
+                </button>
+            </form>
+            <p><small>
+                An STK Push will be sent to {{ order.shipping_phone }}.
+                Payment is confirmed only after Safaricom sends the result.
+            </small></p>
+        {% else %}
+            <p><strong>Payment confirmed. Thank you!</strong></p>
+        {% endif %}
 
         <div class="tracking-row">
             <span>Customer</span>

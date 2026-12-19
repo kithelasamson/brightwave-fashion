@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}Shopping Cart | BrightWave Fashion{% endblock %}
+
+{% block content %}
+<style>
+.cart-page {
+    max-width: 1150px;
+    margin: 55px auto;
+    padding: 0 20px 60px;
+}
+.cart-heading {
+    margin-bottom: 30px;
+}
+.cart-heading h1 {
+    font-size: clamp(2rem, 5vw, 3rem);
+    margin-bottom: 8px;
+}
+.cart-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 30px;
+    align-items: start;
+}
+.cart-items {
+    display: grid;
+    gap: 18px;
+}
+.cart-item {
+    display: grid;
+    grid-template-columns: 125px minmax(0, 1fr);
+    gap: 20px;
+    padding: 18px;
+    border: 1px solid #e8e8e8;
+    border-radius: 12px;
+    background: #fff;
+}
+.cart-item img {
+    width: 125px;
+    height: 145px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+.cart-item h3 {
+    margin: 4px 0 8px;
+}
+.cart-item p {
+    margin: 5px 0;
+}
+.cart-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 15px;
+}
+.cart-actions input {
+    width: 75px;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+}
+.cart-button {
+    display: inline-block;
+    border: 0;
+    border-radius: 6px;
+    padding: 10px 16px;
+    background: #171717;
+    color: #fff;
+    cursor: pointer;
+    text-decoration: none;
+}
+.cart-remove {
+    background: transparent;
+    color: #b42318;
+    padding-left: 0;
+}
+.cart-summary {
+    padding: 25px;
+    border: 1px solid #e8e8e8;
+    border-radius: 12px;
+    background: #fafafa;
+}
+.cart-summary h2 {
+    margin-top: 0;
+}
+.cart-total {
+    display: flex;
+    justify-content: space-between;
+    padding: 16px 0;
+    margin: 15px 0;
+    border-top: 1px solid #ddd;
+    border-bottom: 1px solid #ddd;
+    font-weight: 700;
+}
+.cart-empty {
+    padding: 65px 20px;
+    text-align: center;
+    border: 1px solid #eee;
+    border-radius: 12px;
+}
+.cart-notice {
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    border-radius: 7px;
+    background: #f0f7f1;
+}
+.cart-notice.error {
+    background: #fff0ef;
+}
+@media (max-width: 760px) {
+    .cart-layout {
+        grid-template-columns: 1fr;
+    }
+    .cart-item {
+        grid-template-columns: 95px minmax(0, 1fr);
+        gap: 13px;
+        padding: 12px;
+    }
+    .cart-item img {
+        width: 95px;
+        height: 120px;
+    }
+}
+</style>
+
+<section class="cart-page">
+    <div class="cart-heading">
+        <h1>Your Shopping Cart</h1>
+        <p>Review your selections before proceeding to checkout.</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="cart-notice {{ 'error' if category == 'error' else '' }}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endwith %}
+
+    {% if items %}
+        <div class="cart-layout">
+            <div class="cart-items">
+                {% for item in items %}
+                    <article class="cart-item">
+                        {% if item.product.image_url %}
+                            <img src="{{ url_for('static', filename=item.product.image_url.replace('static/', '')) if item.product.image_url.startswith('static/') else item.product.image_url }}"
+                                 alt="{{ item.product.name }}">
+                        {% else %}
+                            <div style="background:#eee; border-radius:8px; display:grid; place-items:center;">
+                                No image
+                            </div>
+                        {% endif %}
+
+                        <div>
+                            <h3>{{ item.product.name }}</h3>
+                            <p><strong>KSh {{ "{:,.2f}".format(item.product.selling_price|float) }}</strong></p>
+
+                            {% if item.selected_size %}
+                                <p>Size: {{ item.selected_size }}</p>
+                            {% endif %}
+
+                            {% if item.selected_colour %}
+                                <p>Colour: {{ item.selected_colour }}</p>
+                            {% endif %}
+
+                            <p>Line total:
+                                <strong>KSh {{ "{:,.2f}".format((item.product.selling_price * item.quantity)|float) }}</strong>
+                            </p>
+
+                            <div class="cart-actions">
+                                <form method="POST"
+                                      action="{{ url_for('main.update_cart', item_id=item.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="number" name="quantity"
+                                           value="{{ item.quantity }}" min="1" max="20"
+                                           aria-label="Quantity">
+                                    <a class="btn btn-primary" href="{{ url_for('main.checkout') }}">Proceed to Checkout</a>
+
+                <p style="margin-top:18px;">
+                    <a href="{{ url_for('main.home') }}">Continue shopping</a>
+                </p>
+            </aside>
+        </div>
+    {% else %}
+        <div class="cart-empty">
+            <h2>Your cart is currently empty.</h2>
+            <p>Discover something you love from our collections.</p>
+            <a class="cart-button" href="{{ url_for('main.home') }}">
+                Continue Shopping
+            </a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

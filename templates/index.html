@@ -30,7 +30,7 @@
 
             <div class="hero-buttons">
 
-                <a href="#collections" class="btn btn-primary">
+                <a href="{{ url_for('main.shop') }}" class="btn btn-primary">
                     Explore Collection
                 </a>
 
@@ -154,7 +154,7 @@
 
                     <h3>Men's Collection</h3>
 
-                    <a href="#contact">Explore Collection →</a>
+                    <a href="{{ url_for('main.shop', category=2) }}">Explore Collection →</a>
 
                 </div>
 
@@ -175,7 +175,7 @@
 
                     <h3>Women's Collection</h3>
 
-                    <a href="#contact">Explore Collection →</a>
+                    <a href="{{ url_for('main.shop', category=1) }}">Explore Collection →</a>
 
                 </div>
 
