@@ -114,6 +114,12 @@ class Order(db.Model):
         nullable=False
     )
 
+    # Set once when supplier stock is deducted at dispatch.
+    inventory_deducted_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=True,
+    )
+
     user = db.relationship(
         "User",
         back_populates="orders"

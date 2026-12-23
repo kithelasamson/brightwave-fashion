@@ -463,7 +463,10 @@ def delete_product(product_id):
 
 # ---------------- ADMIN ORDER MANAGEMENT ----------------
 
-from services.inventory_service import release_order_reservations
+from services.inventory_service import (
+    release_order_reservations,
+    deduct_order_inventory,
+)
 
 ORDER_STATUSES = {"pending", "processing", "fulfilled", "cancelled"}
 DELIVERY_STATUSES = {
@@ -630,6 +633,8 @@ def update_delivery_status(order_id):
         flash("No delivery record exists for this order.", "danger")
     elif new_status not in DELIVERY_STATUSES:
         flash("Invalid delivery status.", "danger")
+    elif order.status == "cancelled":
+        flash("Cancelled orders cannot be dispatched.", "danger")
     elif (
         new_status in {"dispatched", "in_transit", "delivered"}
         and order.payment_status != "paid"
@@ -638,6 +643,18 @@ def update_delivery_status(order_id):
     elif delivery.delivery_status == "delivered" and new_status != "delivered":
         flash("Delivered orders cannot be moved backwards here.", "danger")
     else:
+        deducted_units = 0
+
+        try:
+            if new_status in {"dispatched", "in_transit", "delivered"}:
+                deducted_units = deduct_order_inventory(order)
+        except ValueError as exc:
+            db.session.rollback()
+            flash(str(exc), "danger")
+            return redirect(
+                url_for("admin.order_detail", order_id=order.id)
+            )
+
         now = datetime.now(timezone.utc)
         delivery.delivery_status = new_status
         delivery.delivery_provider = (
@@ -662,6 +679,18 @@ def update_delivery_status(order_id):
                 order.status = "processing"
 
         db.session.commit()
-        flash("Delivery information updated.", "success")
+
+        if deducted_units:
+            flash(
+                f"Delivery updated. {deducted_units} supplier stock unit(s) "
+                "deducted and reservations cleared.",
+                "success",
+            )
+        else:
+            flash(
+                "Delivery information updated. No duplicate stock deduction "
+                "was made.",
+                "success",
+            )
 
     return redirect(url_for("admin.order_detail", order_id=order.id))
