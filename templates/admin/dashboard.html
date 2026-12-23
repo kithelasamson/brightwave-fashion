@@ -90,6 +90,10 @@
     <aside class="panel quick-panel">
         <h2>Quick actions</h2>
         <p>Common store management tasks.</p>
+        <a class="quick-action" href="{{ url_for('admin.orders') }}">
+            <span>▣</span><div><strong>Manage orders</strong>
+            <small>Review payments and fulfilment</small></div><b>→</b>
+        </a>
         <a class="quick-action" href="{{ url_for('admin.new_product') }}"><span>＋</span><div><strong>Add a product</strong><small>Expand your catalogue</small></div><b>→</b></a>
         <a class="quick-action" href="{{ url_for('admin.products') }}"><span>◇</span><div><strong>Manage products</strong><small>Edit prices and stock</small></div><b>→</b></a>
         <a class="quick-action" href="{{ url_for('suppliers.new') }}"><span>＋</span><div><strong>Register supplier</strong><small>Add a supply partner</small></div><b>→</b></a>

@@ -1,19 +1,7 @@
-
 .venv/
+venv/
 __pycache__/
 *.py[cod]
-.env
-instance/*.db
-instance/*.sqlite3
-.pytest_cache/
-.coverage
-htmlcov/
-.DS_Store
-.vscode/
-.idea/
-
-
-# Local secrets, databases, logs and backups
 .env
 .env.*
 !.env.example
@@ -24,10 +12,12 @@ instance/*.log
 *.log
 *.backup
 *.backup_*
-__pycache__/
-*.py[cod]
-.venv/
-venv/
+.pytest_cache/
+.coverage
+htmlcov/
+.DS_Store
+.vscode/
+.idea/
 
 .env
 .env.*

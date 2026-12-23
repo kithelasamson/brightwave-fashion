@@ -1,0 +1,74 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ order.order_number }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><a href="{{ url_for('admin.orders') }}">← Back to orders</a>
+  <h1>{{ order.order_number }}</h1>
+  <p>Placed {{ order.created_at.strftime('%d %B %Y, %H:%M') if order.created_at else '—' }}</p></div>
+</div>
+<div class="order-detail-grid">
+<section class="panel">
+  <h2>Items ordered</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Product</th><th>Qty</th><th>Unit price</th><th>Total</th></tr></thead>
+    <tbody>{% for item in order.items %}
+    <tr><td>{{ item.product_name }}<small>{{ item.product_sku }}</small></td>
+    <td>{{ item.quantity }}</td>
+    <td>KSh {{ '{:,.2f}'.format(item.unit_price|float) }}</td>
+    <td>KSh {{ '{:,.2f}'.format(item.line_total|float) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <h3>Order total: KSh {{ '{:,.2f}'.format(order.total_amount|float) }}</h3>
+</section>
+<section class="panel">
+  <h2>Customer and shipping</h2>
+  <p><strong>{{ order.shipping_name }}</strong></p>
+  <p>{{ order.shipping_phone }}</p>
+  <p>{{ order.shipping_address }}</p>
+  <p>{{ order.shipping_town }}, {{ order.shipping_county }}</p>
+  {% if order.customer_notes %}<p>Notes: {{ order.customer_notes }}</p>{% endif %}
+</section>
+<section class="panel">
+  <h2>Order fulfilment</h2>
+  <form method="POST" action="{{ url_for('admin.update_order_status', order_id=order.id) }}" class="admin-update-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Order status</label>
+    <select name="status">{% for v in order_statuses %}
+      <option value="{{ v }}" {% if order.status == v %}selected{% endif %}>{{ v|replace('_',' ')|title }}</option>
+    {% endfor %}</select>
+    <button class="button button-primary">Save order status</button>
+  </form>
+  <p class="form-hint">Payment status cannot be changed manually here.</p>
+</section>
+<section class="panel">
+  <h2>Delivery tracking</h2>
+  {% if order.delivery %}
+  <form method="POST" action="{{ url_for('admin.update_delivery_status', order_id=order.id) }}" class="admin-update-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Delivery status</label>
+    <select name="delivery_status">{% for v in delivery_statuses %}
+      <option value="{{ v }}" {% if order.delivery.delivery_status == v %}selected{% endif %}>{{ v|replace('_',' ')|title }}</option>
+    {% endfor %}</select>
+    <label>Delivery provider</label>
+    <input name="delivery_provider" value="{{ order.delivery.delivery_provider or '' }}">
+    <label>Tracking number</label>
+    <input name="tracking_number" value="{{ order.delivery.tracking_number or '' }}">
+    <label>Delivery notes</label>
+    <textarea name="delivery_notes">{{ order.delivery.delivery_notes or '' }}</textarea>
+    <button class="button button-primary">Save delivery details</button>
+  </form>
+  {% else %}<p>No delivery record exists.</p>{% endif %}
+</section>
+<section class="panel">
+  <h2>Payment history</h2>
+  {% for payment in order.payments|sort(attribute='created_at', reverse=true) %}
+  <div class="payment-history-row">
+    <strong>{{ payment.payment_reference }}</strong>
+    <span>{{ payment.status|title }} · KSh {{ '{:,.2f}'.format(payment.amount|float) }}</span>
+    {% if payment.transaction_code %}<small>Receipt: {{ payment.transaction_code }}</small>{% endif %}
+  </div>
+  {% else %}<p>No payment attempts recorded.</p>{% endfor %}
+  <p class="form-hint">Only verified payment callbacks can mark an order paid.</p>
+</section>
+</div>
+{% endblock %}

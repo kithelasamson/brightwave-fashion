@@ -1,0 +1,47 @@
+{% extends "admin/base.html" %}
+{% block title %}Orders{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">SALES</span><h1>Orders</h1>
+  <p>Review customer purchases, payments and fulfilment.</p></div>
+</div>
+<section class="panel">
+  <form method="GET" class="order-filters">
+    <input name="q" value="{{ search }}" placeholder="Search order, customer or phone">
+    <select name="status">
+      <option value="">All order statuses</option>
+      {% for v in order_statuses %}
+      <option value="{{ v }}" {% if status_filter == v %}selected{% endif %}>{{ v|replace('_',' ')|title }}</option>
+      {% endfor %}
+    </select>
+    <select name="payment">
+      <option value="">All payment statuses</option>
+      {% for v in ['unpaid','paid','pending','failed','cancelled','reversed'] %}
+      <option value="{{ v }}" {% if payment_filter == v %}selected{% endif %}>{{ v|title }}</option>
+      {% endfor %}
+    </select>
+    <button class="button button-primary">Filter</button>
+    <a class="button button-secondary" href="{{ url_for('admin.orders') }}">Reset</a>
+  </form>
+  {% if orders %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Total</th><th>Payment</th><th>Order status</th><th></th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+    <tr>
+      <td><strong>{{ o.order_number }}</strong></td>
+      <td>{{ o.shipping_name }}<small>{{ o.shipping_phone }}</small></td>
+      <td>{{ o.created_at.strftime('%d %b %Y') if o.created_at else '—' }}</td>
+      <td>KSh {{ '{:,.2f}'.format(o.total_amount|float) }}</td>
+      <td><span class="status-pill">{{ o.payment_status|title }}</span></td>
+      <td><span class="status-pill">{{ o.status|replace('_',' ')|title }}</span></td>
+      <td><a class="button button-secondary" href="{{ url_for('admin.order_detail', order_id=o.id) }}">View</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty-state"><h3>No matching orders</h3><p>Customer orders will appear here.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

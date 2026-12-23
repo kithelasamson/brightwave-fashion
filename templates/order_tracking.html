@@ -35,12 +35,26 @@
     font-size: 1.2rem;
     font-weight: 700;
 }
-
 .tracking-message {
     padding: 12px;
     margin: 15px 0;
     border-radius: 7px;
     background: #f3f4f6;
+}
+.payment-notice {
+    padding: 16px;
+    margin: 20px 0;
+    border-radius: 8px;
+    background: #f3f4f6;
+}
+.payment-notice.success {
+    background: #edf8ef;
+}
+.payment-notice.warning {
+    background: #fff6e5;
+}
+.payment-notice.error {
+    background: #fff0f0;
 }
 .tracking-pay-button {
     padding: 14px 20px;
@@ -51,11 +65,16 @@
     font-weight: 700;
     cursor: pointer;
 }
+.tracking-pay-button:hover {
+    background: #116b3c;
+}
 </style>
 
+{% set latest_payment = order.payments|sort(attribute='created_at', reverse=true)|first %}
 
 <section class="tracking-page">
     <div class="tracking-panel">
+
         <div class="tracking-success">
             <h1>Thank you for your order!</h1>
             <p>Your order has been received successfully.</p>
@@ -84,7 +103,84 @@
             {% endfor %}
         {% endwith %}
 
-        {% if order.payment_status != "paid" %}
+        <h2>Payment Information</h2>
+
+        {% if order.payment_status == "paid" %}
+
+            <div class="payment-notice success">
+                <strong>Payment confirmed.</strong>
+                <p>Thank you. Your payment has been verified.</p>
+                {% if latest_payment and latest_payment.transaction_code %}
+                    <p>
+                        M-Pesa receipt:
+                        <strong>{{ latest_payment.transaction_code }}</strong>
+                    </p>
+                {% endif %}
+            </div>
+
+        {% elif latest_payment and latest_payment.status == "pending" %}
+
+            <div class="payment-notice warning">
+                <strong>Payment request pending.</strong>
+                <p>
+                    An M-Pesa request has been submitted.
+                    Please check your phone and wait for the payment result.
+                    Do not submit another payment request while this one
+                    is being processed.
+                </p>
+            </div>
+
+        {% elif latest_payment and latest_payment.status == "cancelled" %}
+
+            <div class="payment-notice warning">
+                <strong>Payment was cancelled.</strong>
+                <p>
+                    The previous M-Pesa request was cancelled.
+                    You can make a new payment attempt when ready.
+                </p>
+            </div>
+
+        {% elif latest_payment and latest_payment.status == "reversed" %}
+
+            <div class="payment-notice error">
+                <strong>Payment was reversed.</strong>
+                <p>
+                    The previous payment was returned to the payer.
+                    This order remains unpaid. Please contact us if you
+                    believe this result is incorrect.
+                </p>
+            </div>
+
+        {% elif latest_payment and latest_payment.status == "failed" %}
+
+            <div class="payment-notice error">
+                <strong>Payment was unsuccessful.</strong>
+                <p>
+                    Safaricom did not complete the previous payment request.
+                    You may try again.
+                </p>
+            </div>
+
+        {% elif latest_payment and latest_payment.status == "pending" %}
+
+            <div class="payment-notice warning">
+                <strong>Payment is being checked.</strong>
+                <p>Please wait for confirmation before trying again.</p>
+            </div>
+
+        {% else %}
+
+            <div class="payment-notice">
+                <strong>Payment required.</strong>
+                <p>Your order is awaiting M-Pesa payment.</p>
+            </div>
+
+        {% endif %}
+
+        {% if order.payment_status != "paid" and
+              (not latest_payment or latest_payment.status in
+              ["cancelled", "reversed", "failed"]) %}
+
             <form method="POST"
                   action="{{ url_for('payments.initiate_mpesa',
                   order_number=order.order_number,
@@ -96,12 +192,23 @@
                     with M-Pesa
                 </button>
             </form>
-            <p><small>
-                An STK Push will be sent to {{ order.shipping_phone }}.
-                Payment is confirmed only after Safaricom sends the result.
-            </small></p>
-        {% else %}
-            <p><strong>Payment confirmed. Thank you!</strong></p>
+
+            <p>
+                <small>
+                    An STK Push will be sent to {{ order.shipping_phone }}.
+                    Your order is marked paid only after payment verification.
+                </small>
+            </p>
+
+        {% elif order.payment_status != "paid" and latest_payment %}
+
+            <p>
+                <small>
+                    Please wait while the previous payment request is
+                    resolved. Contact support if it remains pending.
+                </small>
+            </p>
+
         {% endif %}
 
         <div class="tracking-row">
@@ -130,12 +237,15 @@
                 <strong>{{ item.product_name }}</strong>
                 <p>SKU: {{ item.product_sku }}</p>
                 <p>Quantity: {{ item.quantity }}</p>
+
                 {% if item.selected_size %}
                     <p>Size: {{ item.selected_size }}</p>
                 {% endif %}
+
                 {% if item.selected_colour %}
                     <p>Colour: {{ item.selected_colour }}</p>
                 {% endif %}
+
                 <p>
                     KSh {{ "{:,.2f}".format(item.line_total|float) }}
                 </p>
@@ -144,15 +254,20 @@
 
         <div class="tracking-row tracking-total">
             <span>Order total</span>
-            <span>KSh {{ "{:,.2f}".format(order.total_amount|float) }}</span>
+            <span>
+                KSh {{ "{:,.2f}".format(order.total_amount|float) }}
+            </span>
         </div>
 
         <p>
-            Keep this private order-tracking link safe. Anyone with the link
-            can view these order details.
+            Keep this private order-tracking link safe.
+            Anyone with the link can view these order details.
         </p>
 
-        <a href="{{ url_for('main.home') }}">Return to BrightWave Fashion</a>
+        <a href="{{ url_for('main.home') }}">
+            Return to BrightWave Fashion
+        </a>
+
     </div>
 </section>
 {% endblock %}

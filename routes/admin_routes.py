@@ -26,6 +26,9 @@ from models import (
     Category,
     Supplier,
     Inventory,
+    Order,
+    Delivery,
+    Payment,
 )
 from services.decorators import admin_required
 
@@ -456,3 +459,209 @@ def delete_product(product_id):
 
     flash("Product archived successfully.", "success")
     return redirect(url_for("admin.products"))
+
+
+# ---------------- ADMIN ORDER MANAGEMENT ----------------
+
+from services.inventory_service import release_order_reservations
+
+ORDER_STATUSES = {"pending", "processing", "fulfilled", "cancelled"}
+DELIVERY_STATUSES = {
+    "awaiting_fulfilment", "processing", "dispatched",
+    "in_transit", "delivered", "failed",
+}
+
+
+@admin_bp.route("/orders")
+@admin_required
+def orders():
+    search = request.args.get("q", "").strip()[:120]
+    status_filter = request.args.get("status", "").strip()
+    payment_filter = request.args.get("payment", "").strip()
+
+    query = Order.query
+
+    if search:
+        term = f"%{search}%"
+        query = query.filter(db.or_(
+            Order.order_number.ilike(term),
+            Order.shipping_name.ilike(term),
+            Order.shipping_phone.ilike(term),
+            Order.shipping_town.ilike(term),
+        ))
+
+    if status_filter in ORDER_STATUSES:
+        query = query.filter(Order.status == status_filter)
+
+    if payment_filter in {"unpaid", "paid"}:
+        query = query.filter(Order.payment_status == payment_filter)
+    elif payment_filter in {"pending", "failed", "cancelled", "reversed"}:
+        query = query.join(Payment).filter(
+            Payment.status == payment_filter
+        ).distinct()
+
+    results = query.order_by(Order.created_at.desc()).limit(200).all()
+
+    return render_template(
+        "admin/orders.html",
+        orders=results,
+        search=search,
+        status_filter=status_filter,
+        payment_filter=payment_filter,
+        order_statuses=sorted(ORDER_STATUSES),
+    )
+
+
+@admin_bp.route("/orders/<int:order_id>")
+@admin_required
+def order_detail(order_id):
+    order = db.get_or_404(Order, order_id)
+    return render_template(
+        "admin/order_detail.html",
+        order=order,
+        order_statuses=sorted(ORDER_STATUSES),
+        delivery_statuses=sorted(DELIVERY_STATUSES),
+    )
+
+
+@admin_bp.route("/orders/<int:order_id>/status", methods=["POST"])
+@admin_required
+def update_order_status(order_id):
+    order = db.get_or_404(Order, order_id)
+    new_status = request.form.get("status", "").strip()
+
+    if new_status not in ORDER_STATUSES:
+        flash("Invalid order status.", "danger")
+
+    elif new_status == "cancelled":
+        if order.status == "cancelled":
+            flash(
+                "This order is already cancelled. Stock was not changed again.",
+                "info",
+            )
+
+        elif order.payment_status == "paid":
+            flash(
+                "A paid order cannot be cancelled without a verified refund process.",
+                "danger",
+            )
+
+        elif any(payment.status == "pending" for payment in order.payments):
+            flash(
+                "This order has a pending M-Pesa request. Confirm its final result "
+                "before cancelling it.",
+                "danger",
+            )
+
+        elif order.delivery and (
+            order.delivery.dispatch_date is not None
+            or order.delivery.delivery_status
+            in {"dispatched", "in_transit", "delivered", "failed"}
+        ):
+            flash(
+                "This order cannot be cancelled after dispatch has started.",
+                "danger",
+            )
+
+        else:
+            try:
+                released_units = release_order_reservations(order)
+                order.status = "cancelled"
+
+                if order.delivery:
+                    note = (
+                        "Order cancelled by administrator; "
+                        "reserved stock released."
+                    )
+                    previous = (order.delivery.delivery_notes or "").strip()
+                    order.delivery.delivery_notes = (
+                        f"{previous}\n{note}" if previous else note
+                    )[:2000]
+
+                db.session.commit()
+
+                flash(
+                    f"Order cancelled. {released_units} reserved unit(s) "
+                    "returned to available stock. Payment records were not changed.",
+                    "success",
+                )
+
+            except ValueError as exc:
+                db.session.rollback()
+                flash(str(exc), "danger")
+
+            except Exception:
+                db.session.rollback()
+                flash(
+                    "Cancellation could not be completed. "
+                    "No stock changes were saved.",
+                    "danger",
+                )
+
+    elif new_status == "fulfilled" and (
+        not order.delivery or order.delivery.delivery_status != "delivered"
+    ):
+        flash(
+            "Mark the delivery as delivered before completing the order.",
+            "danger",
+        )
+
+    elif order.status == "cancelled" and new_status != "cancelled":
+        flash("Cancelled orders cannot be reopened here.", "danger")
+
+    else:
+        order.status = new_status
+        db.session.commit()
+        flash(
+            "Order status updated. Payment status was not changed.",
+            "success",
+        )
+
+    return redirect(url_for("admin.order_detail", order_id=order.id))
+
+@admin_bp.route("/orders/<int:order_id>/delivery", methods=["POST"])
+@admin_required
+def update_delivery_status(order_id):
+    order = db.get_or_404(Order, order_id)
+    delivery = order.delivery
+    new_status = request.form.get("delivery_status", "").strip()
+
+    if not delivery:
+        flash("No delivery record exists for this order.", "danger")
+    elif new_status not in DELIVERY_STATUSES:
+        flash("Invalid delivery status.", "danger")
+    elif (
+        new_status in {"dispatched", "in_transit", "delivered"}
+        and order.payment_status != "paid"
+    ):
+        flash("Only orders with verified payment can be dispatched or delivered.", "danger")
+    elif delivery.delivery_status == "delivered" and new_status != "delivered":
+        flash("Delivered orders cannot be moved backwards here.", "danger")
+    else:
+        now = datetime.now(timezone.utc)
+        delivery.delivery_status = new_status
+        delivery.delivery_provider = (
+            request.form.get("delivery_provider", "").strip()[:120] or None
+        )
+        delivery.tracking_number = (
+            request.form.get("tracking_number", "").strip()[:120] or None
+        )
+        delivery.delivery_notes = (
+            request.form.get("delivery_notes", "").strip()[:2000] or None
+        )
+
+        if new_status in {"dispatched", "in_transit"} and not delivery.dispatch_date:
+            delivery.dispatch_date = now
+        if new_status == "delivered" and not delivery.delivered_at:
+            delivery.delivered_at = now
+
+        if new_status == "delivered":
+            order.status = "fulfilled"
+        elif new_status in {"processing", "dispatched", "in_transit"}:
+            if order.status == "pending":
+                order.status = "processing"
+
+        db.session.commit()
+        flash("Delivery information updated.", "success")
+
+    return redirect(url_for("admin.order_detail", order_id=order.id))

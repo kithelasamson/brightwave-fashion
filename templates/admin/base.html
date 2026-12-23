@@ -26,6 +26,10 @@
                    class="{% if request.endpoint in ['admin.products', 'admin.new_product', 'admin.edit_product'] %}active{% endif %}">
                     <span>◇</span> Products
                 </a>
+                <a href="{{ url_for('admin.orders') }}"
+                   class="{% if request.endpoint and 'order' in request.endpoint %}active{% endif %}">
+                    <span>▣</span> Orders
+                </a>
                 <a href="{{ url_for('suppliers.index') }}"
                    class="{% if request.endpoint and request.endpoint.startswith('suppliers.') %}active{% endif %}">
                     <span>▤</span> Suppliers

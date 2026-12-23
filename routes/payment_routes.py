@@ -196,10 +196,18 @@ def mpesa_callback():
         return callback_response()
 
     if query_result_code != 0:
-        payment.status = "failed"
+        # Safaricom ResultCode 1032 specifically means the
+        # customer cancelled the STK request.
+        cancelled = query_result_code == 1032
+
+        payment.status = "cancelled" if cancelled else "failed"
         payment.provider_metadata = {
             **(payment.provider_metadata or {}),
-            "stage": "safaricom_confirmed_failed",
+            "stage": (
+                "safaricom_confirmed_cancelled"
+                if cancelled
+                else "safaricom_confirmed_failed"
+            ),
             "callback_result_code": callback_result_code,
             "query_result_code": query_result_code,
             "query_result_description": str(
