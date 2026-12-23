@@ -143,6 +143,13 @@ class Order(db.Model):
         cascade="all, delete-orphan"
     )
 
+    supplier_fulfilments = db.relationship(
+        "SupplierFulfilment",
+        back_populates="order",
+        cascade="all, delete-orphan",
+        order_by="SupplierFulfilment.id",
+    )
+
     __table_args__ = (
         db.CheckConstraint(
             "subtotal >= 0 AND delivery_fee >= 0 "

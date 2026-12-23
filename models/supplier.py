@@ -97,6 +97,11 @@ class Supplier(db.Model):
         back_populates="supplier"
     )
 
+    fulfilments = db.relationship(
+        "SupplierFulfilment",
+        back_populates="supplier",
+    )
+
     def __repr__(self):
 
         return f"<Supplier {self.business_name}>"

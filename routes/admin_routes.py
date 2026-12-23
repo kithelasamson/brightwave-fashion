@@ -29,6 +29,7 @@ from models import (
     Order,
     Delivery,
     Payment,
+    SupplierFulfilment,
 )
 from services.decorators import admin_required
 
@@ -463,9 +464,9 @@ def delete_product(product_id):
 
 # ---------------- ADMIN ORDER MANAGEMENT ----------------
 
-from services.inventory_service import (
-    release_order_reservations,
-    deduct_order_inventory,
+from services.inventory_service import release_order_reservations
+from services.supplier_fulfilment_service import (
+    deduct_supplier_fulfilment_inventory,
 )
 
 ORDER_STATUSES = {"pending", "processing", "fulfilled", "cancelled"}
@@ -622,6 +623,188 @@ def update_order_status(order_id):
 
     return redirect(url_for("admin.order_detail", order_id=order.id))
 
+@admin_bp.route(
+    "/orders/<int:order_id>/supplier-fulfilments",
+    methods=["POST"],
+)
+@admin_required
+def create_supplier_fulfilments(order_id):
+    order = db.get_or_404(Order, order_id)
+
+    if order.status == "cancelled":
+        flash("Cancelled orders cannot receive supplier requests.", "danger")
+        return redirect(url_for("admin.order_detail", order_id=order.id))
+
+    if order.payment_status != "paid":
+        flash(
+            "Supplier requests can only be created after payment is verified.",
+            "danger",
+        )
+        return redirect(url_for("admin.order_detail", order_id=order.id))
+
+    supplier_ids = sorted({
+        item.supplier_id
+        for item in order.items
+    })
+
+    if not supplier_ids:
+        flash("This order has no items to fulfil.", "danger")
+        return redirect(url_for("admin.order_detail", order_id=order.id))
+
+    existing_ids = {
+        row.supplier_id
+        for row in SupplierFulfilment.query.filter_by(
+            order_id=order.id
+        ).all()
+    }
+
+    missing_ids = [
+        supplier_id
+        for supplier_id in supplier_ids
+        if supplier_id not in existing_ids
+    ]
+
+    if not missing_ids:
+        flash(
+            "Supplier fulfilment requests already exist. "
+            "No duplicate requests were created.",
+            "info",
+        )
+        return redirect(url_for("admin.order_detail", order_id=order.id))
+
+    try:
+        for supplier_id in missing_ids:
+            db.session.add(
+                SupplierFulfilment(
+                    order_id=order.id,
+                    supplier_id=supplier_id,
+                    status="requested",
+                )
+            )
+
+        db.session.commit()
+        flash(
+            f"Created {len(missing_ids)} supplier fulfilment request(s). "
+            "Contact each supplier using the details shown below.",
+            "success",
+        )
+
+    except Exception:
+        db.session.rollback()
+        flash(
+            "Supplier requests could not be created. "
+            "No partial changes were saved.",
+            "danger",
+        )
+
+    return redirect(url_for("admin.order_detail", order_id=order.id))
+
+
+@admin_bp.route(
+    "/supplier-fulfilments/<int:fulfilment_id>",
+    methods=["POST"],
+)
+@admin_required
+def update_supplier_fulfilment(fulfilment_id):
+    fulfilment = db.get_or_404(SupplierFulfilment, fulfilment_id)
+    order = fulfilment.order
+
+    new_status = request.form.get("status", "").strip()
+
+    transitions = {
+        "requested": "acknowledged",
+        "acknowledged": "preparing",
+        "preparing": "dispatched",
+        "dispatched": "received",
+        "received": None,
+    }
+
+    if new_status not in transitions and new_status != fulfilment.status:
+        flash("Invalid supplier fulfilment status.", "danger")
+        return redirect(url_for("admin.order_detail", order_id=order.id))
+
+    if new_status != fulfilment.status:
+        expected = transitions.get(fulfilment.status)
+
+        if new_status != expected:
+            flash(
+                "Supplier fulfilment must follow this sequence: "
+                "Requested → Acknowledged → Preparing → Dispatched → Received.",
+                "danger",
+            )
+            return redirect(
+                url_for("admin.order_detail", order_id=order.id)
+            )
+
+    if order.status == "cancelled":
+        flash("Cancelled orders cannot be fulfilled.", "danger")
+        return redirect(url_for("admin.order_detail", order_id=order.id))
+
+    now = datetime.now(timezone.utc)
+
+    try:
+        if new_status == "dispatched":
+            if order.payment_status != "paid":
+                raise ValueError(
+                    "Dispatch is blocked until payment is verified."
+                )
+
+            deducted_units = deduct_supplier_fulfilment_inventory(fulfilment)
+            fulfilment.dispatched_at = now
+
+        else:
+            deducted_units = 0
+
+        fulfilment.status = new_status
+
+        if new_status == "acknowledged" and not fulfilment.acknowledged_at:
+            fulfilment.acknowledged_at = now
+
+        if new_status == "preparing" and not fulfilment.prepared_at:
+            fulfilment.prepared_at = now
+
+        if new_status == "received" and not fulfilment.received_at:
+            fulfilment.received_at = now
+
+        fulfilment.supplier_reference = (
+            request.form.get("supplier_reference", "").strip()[:120] or None
+        )
+        fulfilment.delivery_provider = (
+            request.form.get("delivery_provider", "").strip()[:120] or None
+        )
+        fulfilment.tracking_number = (
+            request.form.get("tracking_number", "").strip()[:120] or None
+        )
+        fulfilment.notes = (
+            request.form.get("notes", "").strip()[:2000] or None
+        )
+
+        db.session.commit()
+
+        if deducted_units:
+            flash(
+                f"Supplier dispatch recorded. {deducted_units} unit(s) "
+                "deducted from this supplier's stock and reservations.",
+                "success",
+            )
+        else:
+            flash("Supplier fulfilment updated successfully.", "success")
+
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), "danger")
+
+    except Exception:
+        db.session.rollback()
+        flash(
+            "Supplier fulfilment could not be updated. "
+            "No changes were saved.",
+            "danger",
+        )
+
+    return redirect(url_for("admin.order_detail", order_id=order.id))
+
+
 @admin_bp.route("/orders/<int:order_id>/delivery", methods=["POST"])
 @admin_required
 def update_delivery_status(order_id):
@@ -639,22 +822,28 @@ def update_delivery_status(order_id):
         new_status in {"dispatched", "in_transit", "delivered"}
         and order.payment_status != "paid"
     ):
-        flash("Only orders with verified payment can be dispatched or delivered.", "danger")
+        flash(
+            "Only orders with verified payment can be dispatched or delivered.",
+            "danger",
+        )
+    elif (
+        new_status in {"dispatched", "in_transit", "delivered"}
+        and (
+            not order.supplier_fulfilments
+            or any(
+                row.status not in {"dispatched", "received"}
+                for row in order.supplier_fulfilments
+            )
+        )
+    ):
+        flash(
+            "Complete dispatch for every supplier before advancing "
+            "customer delivery tracking.",
+            "danger",
+        )
     elif delivery.delivery_status == "delivered" and new_status != "delivered":
         flash("Delivered orders cannot be moved backwards here.", "danger")
     else:
-        deducted_units = 0
-
-        try:
-            if new_status in {"dispatched", "in_transit", "delivered"}:
-                deducted_units = deduct_order_inventory(order)
-        except ValueError as exc:
-            db.session.rollback()
-            flash(str(exc), "danger")
-            return redirect(
-                url_for("admin.order_detail", order_id=order.id)
-            )
-
         now = datetime.now(timezone.utc)
         delivery.delivery_status = new_status
         delivery.delivery_provider = (
@@ -669,6 +858,7 @@ def update_delivery_status(order_id):
 
         if new_status in {"dispatched", "in_transit"} and not delivery.dispatch_date:
             delivery.dispatch_date = now
+
         if new_status == "delivered" and not delivery.delivered_at:
             delivery.delivered_at = now
 
@@ -679,18 +869,6 @@ def update_delivery_status(order_id):
                 order.status = "processing"
 
         db.session.commit()
-
-        if deducted_units:
-            flash(
-                f"Delivery updated. {deducted_units} supplier stock unit(s) "
-                "deducted and reservations cleared.",
-                "success",
-            )
-        else:
-            flash(
-                "Delivery information updated. No duplicate stock deduction "
-                "was made.",
-                "success",
-            )
+        flash("Customer delivery information updated successfully.", "success")
 
     return redirect(url_for("admin.order_detail", order_id=order.id))

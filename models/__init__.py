@@ -25,6 +25,7 @@ from models.cart import Cart, CartItem
 from models.order import Order, OrderItem
 from models.payment import Payment
 from models.delivery import Delivery
+from models.supplier_fulfilment import SupplierFulfilment
 from models.review import Review
 
 
@@ -44,5 +45,6 @@ __all__ = [
     "OrderItem",
     "Payment",
     "Delivery",
+    "SupplierFulfilment",
     "Review",
 ]

@@ -60,6 +60,124 @@
   {% else %}<p>No delivery record exists.</p>{% endif %}
 </section>
 <section class="panel">
+  <h2>Supplier fulfilment</h2>
+  <p class="form-hint">
+    Each supplier is managed separately. Stock is deducted only when that
+    supplier's dispatch is recorded.
+  </p>
+
+  {% if order.payment_status == 'paid' and order.status != 'cancelled' %}
+  <form method="POST"
+        action="{{ url_for('admin.create_supplier_fulfilments', order_id=order.id) }}"
+        class="admin-update-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="button button-primary" type="submit">
+      Create missing supplier requests
+    </button>
+  </form>
+  {% elif order.payment_status != 'paid' %}
+  <p class="form-hint">
+    Supplier requests are available after verified payment.
+  </p>
+  {% endif %}
+
+  {% for fulfilment in order.supplier_fulfilments %}
+  <div class="payment-history-row" style="display:block;padding:16px 0;">
+    <h3>{{ fulfilment.supplier.business_name }}</h3>
+    <p>
+      <strong>Status:</strong>
+      <span class="status-pill">
+        {{ fulfilment.status|replace('_',' ')|title }}
+      </span>
+    </p>
+    <p>
+      <strong>Contact:</strong>
+      {{ fulfilment.supplier.contact_person or 'Not provided' }}
+      · {{ fulfilment.supplier.phone }}
+      {% if fulfilment.supplier.email %}
+      · {{ fulfilment.supplier.email }}
+      {% endif %}
+    </p>
+    <p><strong>Fulfilment method:</strong>
+      {{ fulfilment.supplier.fulfilment_method|replace('_',' ')|title }}
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Product</th><th>SKU</th><th>Quantity</th></tr>
+        </thead>
+        <tbody>
+          {% for item in order.items if item.supplier_id == fulfilment.supplier_id %}
+          <tr>
+            <td>{{ item.product_name }}</td>
+            <td>{{ item.product_sku }}</td>
+            <td>{{ item.quantity }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <form method="POST"
+          action="{{ url_for('admin.update_supplier_fulfilment', fulfilment_id=fulfilment.id) }}"
+          class="admin-update-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <label>Next status</label>
+      <select name="status">
+        {% for value in ['requested','acknowledged','preparing','dispatched','received'] %}
+        <option value="{{ value }}"
+          {% if fulfilment.status == value %}selected{% endif %}>
+          {{ value|replace('_',' ')|title }}
+        </option>
+        {% endfor %}
+      </select>
+
+      <label>Supplier reference</label>
+      <input name="supplier_reference"
+             maxlength="120"
+             value="{{ fulfilment.supplier_reference or '' }}">
+
+      <label>Delivery provider</label>
+      <input name="delivery_provider"
+             maxlength="120"
+             value="{{ fulfilment.delivery_provider or '' }}">
+
+      <label>Supplier tracking number</label>
+      <input name="tracking_number"
+             maxlength="120"
+             value="{{ fulfilment.tracking_number or '' }}">
+
+      <label>Supplier fulfilment notes</label>
+      <textarea name="notes" maxlength="2000">{{ fulfilment.notes or '' }}</textarea>
+
+      <button class="button button-primary" type="submit">
+        Update supplier fulfilment
+      </button>
+    </form>
+
+    <p class="form-hint">
+      Requested: {{ fulfilment.requested_at.strftime('%d %b %Y %H:%M') if fulfilment.requested_at else '—' }}
+      · Acknowledged: {{ fulfilment.acknowledged_at.strftime('%d %b %Y %H:%M') if fulfilment.acknowledged_at else '—' }}
+      · Prepared: {{ fulfilment.prepared_at.strftime('%d %b %Y %H:%M') if fulfilment.prepared_at else '—' }}
+      · Dispatched: {{ fulfilment.dispatched_at.strftime('%d %b %Y %H:%M') if fulfilment.dispatched_at else '—' }}
+      · Received: {{ fulfilment.received_at.strftime('%d %b %Y %H:%M') if fulfilment.received_at else '—' }}
+    </p>
+
+    {% if fulfilment.inventory_deducted_at %}
+    <p class="form-hint">
+      Supplier inventory deduction recorded:
+      {{ fulfilment.inventory_deducted_at.strftime('%d %b %Y %H:%M') }}
+    </p>
+    {% endif %}
+  </div>
+  {% else %}
+  <p>No supplier fulfilment requests have been created for this order.</p>
+  {% endfor %}
+</section>
+
+<section class="panel">
   <h2>Payment history</h2>
   {% for payment in order.payments|sort(attribute='created_at', reverse=true) %}
   <div class="payment-history-row">
