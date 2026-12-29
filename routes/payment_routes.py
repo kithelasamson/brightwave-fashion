@@ -49,7 +49,6 @@ def initiate_mpesa(order_number, access_token):
         select(Order).where(
             Order.order_number == order_number,
             Order.access_token == access_token,
-            Order.user_id.is_(None),
         )
     )
 

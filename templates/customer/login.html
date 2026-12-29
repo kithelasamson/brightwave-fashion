@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Customer Login | BrightWave Fashion{% endblock %}
+{% block content %}
+<section class="container account-page">
+    <div class="account-card">
+        <h1>Customer Login</h1>
+        <p>Sign in using the email address or phone number registered to your account.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="account-message {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <label for="identifier">Email or phone number</label>
+            <input id="identifier" name="identifier" required autocomplete="username">
+
+            <label for="password">Password</label>
+            <input id="password" type="password" name="password" required autocomplete="current-password">
+
+            <button class="btn-primary account-submit" type="submit">Log In</button>
+        </form>
+        <p class="account-switch">New to BrightWave? <a href="{{ url_for('customer.register') }}">Create an account</a>.</p>
+        <p class="account-switch"><a href="{{ url_for('main.shop') }}">Continue shopping without logging in</a></p>
+    </div>
+</section>
+{% endblock %}

@@ -29,7 +29,7 @@ def normalize_kenyan_phone(phone):
     return "+" + phone
 
 
-def create_guest_order(cart, customer):
+def create_guest_order(cart, customer, user_id=None):
     """Create an order from a guest cart in one database transaction."""
 
     if not cart or cart.status != "active":
@@ -134,7 +134,7 @@ def create_guest_order(cart, customer):
 
         order = Order(
             order_number=order_number,
-            user_id=None,
+            user_id=user_id,
             access_token=access_token,
             status="pending",
             payment_status="unpaid",

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}My Account | BrightWave Fashion{% endblock %}
+{% block content %}
+<section class="container account-page account-dashboard">
+    <div class="account-heading">
+        <div>
+            <h1>My Account</h1>
+            <p>Welcome, {{ customer.first_name }}. View your orders and payment history here.</p>
+        </div>
+        <form method="POST" action="{{ url_for('customer.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="account-logout" type="submit">Log Out</button>
+        </form>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="account-message {{ category }}">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    {% if orders %}
+        {% for order in orders %}
+            <article class="account-order">
+                <div class="account-order-heading">
+                    <div>
+                        <h2>{{ order.order_number }}</h2>
+                        <p>Placed {{ order.created_at.strftime("%d %b %Y, %H:%M") if order.created_at else "Date unavailable" }}</p>
+                    </div>
+                    <a href="{{ url_for('main.order_tracking', order_number=order.order_number, access_token=order.access_token) }}">Track Order</a>
+                </div>
+
+                <div class="account-order-summary">
+                    <span>Order status: <strong>{{ order.status|replace("_", " ")|title }}</strong></span>
+                    <span>Payment: <strong>{{ order.payment_status|replace("_", " ")|title }}</strong></span>
+                    <span>Total: <strong>{{ order.currency }} {{ "%.2f"|format(order.total_amount) }}</strong></span>
+                </div>
+
+                <h3>Payment transactions</h3>
+                {% if order.payments %}
+                    <div class="account-payment-list">
+                        {% for payment in order.payments|sort(attribute="created_at", reverse=true) %}
+                            <div class="account-payment">
+                                <span>{{ payment.method or payment.provider or "Payment" }}</span>
+                                <span>{{ payment.status|title }}</span>
+                                <span>{{ payment.currency }} {{ "%.2f"|format(payment.amount) }}</span>
+                                <span>{{ payment.transaction_code or payment.payment_reference or "Awaiting reference" }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p>No payment attempts have been recorded for this order.</p>
+                {% endif %}
+            </article>
+        {% endfor %}
+    {% else %}
+        <div class="account-card">
+            <h2>No account orders yet</h2>
+            <p>Orders placed while logged in will appear here. Previous guest orders remain accessible through their private tracking links.</p>
+            <a class="btn-primary account-shop-link" href="{{ url_for('main.shop') }}">Start Shopping</a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

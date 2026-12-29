@@ -14,6 +14,8 @@
 
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/customer-account.css') }}">
 
     <script src="{{ url_for('static', filename='js/main.js') }}"
             defer></script>
@@ -58,6 +60,12 @@
                 <a href="{{ url_for('main.about') }}">About</a>
 
                 <a href="#contact">Contact</a>
+
+                {% if current_customer %}
+                    <a href="{{ url_for('customer.dashboard') }}">My Account</a>
+                {% else %}
+                    <a href="{{ url_for('customer.login') }}">Log In</a>
+                {% endif %}
 
             </nav>
 

@@ -1,5 +1,5 @@
 
-from flask import render_template, jsonify
+from flask import render_template, jsonify, current_app
 
 from routes import main
 
@@ -183,7 +183,21 @@ def checkout():
         }
 
         try:
-            order = create_guest_order(shopping_cart, customer)
+            from models import User
+
+            customer_id = session.get("customer_user_id")
+            account_customer = (
+                db.session.get(User, customer_id) if customer_id else None
+            )
+            if account_customer is not None and not account_customer.is_active:
+                session.pop("customer_user_id", None)
+                account_customer = None
+
+            order = create_guest_order(
+                shopping_cart,
+                customer,
+                user_id=account_customer.id if account_customer else None,
+            )
 
             # Remove the converted cart token from the visitor session.
             session.pop("brightwave_cart_token", None)
@@ -226,7 +240,6 @@ def order_tracking(order_number, access_token):
     order = Order.query.filter_by(
         order_number=order_number,
         access_token=access_token,
-        user_id=None,
     ).first_or_404()
 
     return render_template("order_tracking.html", order=order)
