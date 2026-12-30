@@ -64,7 +64,7 @@ class Config:
         in ("1", "true", "yes")
     )
 
-    PERMANENT_SESSION_LIFETIME = timedelta(minutes=30)
+    PERMANENT_SESSION_LIFETIME = timedelta(minutes=60)
 
     MAX_CONTENT_LENGTH = 2 * 1024 * 1024
 

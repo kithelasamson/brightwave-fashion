@@ -469,7 +469,8 @@ from services.supplier_fulfilment_service import (
     deduct_supplier_fulfilment_inventory,
 )
 
-ORDER_STATUSES = {"pending", "processing", "fulfilled", "cancelled"}
+ORDER_STATUSES = {"pending", "processing", "fulfilled", "settled", "cancelled"}
+EDITABLE_ORDER_STATUSES = {"pending", "processing", "cancelled"}
 DELIVERY_STATUSES = {
     "awaiting_fulfilment", "processing", "dispatched",
     "in_transit", "delivered", "failed",
@@ -513,6 +514,7 @@ def orders():
         status_filter=status_filter,
         payment_filter=payment_filter,
         order_statuses=sorted(ORDER_STATUSES),
+        editable_order_statuses=sorted(EDITABLE_ORDER_STATUSES),
     )
 
 
@@ -524,6 +526,7 @@ def order_detail(order_id):
         "admin/order_detail.html",
         order=order,
         order_statuses=sorted(ORDER_STATUSES),
+        editable_order_statuses=sorted(EDITABLE_ORDER_STATUSES),
         delivery_statuses=sorted(DELIVERY_STATUSES),
     )
 
@@ -534,7 +537,7 @@ def update_order_status(order_id):
     order = db.get_or_404(Order, order_id)
     new_status = request.form.get("status", "").strip()
 
-    if new_status not in ORDER_STATUSES:
+    if new_status not in EDITABLE_ORDER_STATUSES:
         flash("Invalid order status.", "danger")
 
     elif new_status == "cancelled":
@@ -554,6 +557,17 @@ def update_order_status(order_id):
             flash(
                 "This order has a pending M-Pesa request. Confirm its final result "
                 "before cancelling it.",
+                "danger",
+            )
+
+        elif any(
+            row.inventory_deducted_at is not None
+            or row.status in {"dispatched", "received"}
+            for row in order.supplier_fulfilments
+        ):
+            flash(
+                "This order cannot be cancelled because a supplier has "
+                "already dispatched or supplied stock.",
                 "danger",
             )
 
@@ -602,11 +616,21 @@ def update_order_status(order_id):
                     "danger",
                 )
 
-    elif new_status == "fulfilled" and (
-        not order.delivery or order.delivery.delivery_status != "delivered"
-    ):
+    elif new_status == "processing" and order.payment_status != "paid":
         flash(
-            "Mark the delivery as delivered before completing the order.",
+            "An order can enter processing only after verified payment.",
+            "danger",
+        )
+
+    elif new_status == "pending" and order.status != "pending":
+        flash(
+            "An order cannot be moved backwards to pending.",
+            "danger",
+        )
+
+    elif order.status in {"fulfilled", "settled"}:
+        flash(
+            "Completed orders cannot be changed through this status form.",
             "danger",
         )
 
@@ -812,14 +836,36 @@ def update_delivery_status(order_id):
     delivery = order.delivery
     new_status = request.form.get("delivery_status", "").strip()
 
+    allowed_delivery_transitions = {
+        "awaiting_fulfilment": {"processing", "failed"},
+        "processing": {"dispatched", "failed"},
+        "dispatched": {"in_transit", "failed"},
+        "in_transit": {"delivered", "failed"},
+        "failed": set(),
+        "delivered": set(),
+    }
+
     if not delivery:
         flash("No delivery record exists for this order.", "danger")
     elif new_status not in DELIVERY_STATUSES:
         flash("Invalid delivery status.", "danger")
-    elif order.status == "cancelled":
-        flash("Cancelled orders cannot be dispatched.", "danger")
+    elif order.status in {"cancelled", "fulfilled", "settled"}:
+        flash("Cancelled or completed orders cannot be changed.", "danger")
     elif (
-        new_status in {"dispatched", "in_transit", "delivered"}
+        new_status != delivery.delivery_status
+        and new_status not in allowed_delivery_transitions.get(
+            delivery.delivery_status, set()
+        )
+    ):
+        flash(
+            "Invalid delivery progression. Follow: "
+            "Awaiting fulfilment → Processing → Dispatched → "
+            "In transit → Delivered. Failed deliveries cannot be "
+            "reopened through this form.",
+            "danger",
+        )
+    elif (
+        new_status in {"processing", "dispatched", "in_transit", "delivered"}
         and order.payment_status != "paid"
     ):
         flash(
@@ -827,18 +873,18 @@ def update_delivery_status(order_id):
             "danger",
         )
     elif (
-        new_status in {"dispatched", "in_transit", "delivered"}
+        new_status in {"processing", "dispatched", "in_transit", "delivered"}
         and (
             not order.supplier_fulfilments
             or any(
-                row.status not in {"dispatched", "received"}
+                row.status != "received"
                 for row in order.supplier_fulfilments
             )
         )
     ):
         flash(
-            "Complete dispatch for every supplier before advancing "
-            "customer delivery tracking.",
+            "Every supplier consignment must be received and recorded "
+            "before customer delivery can advance.",
             "danger",
         )
     elif delivery.delivery_status == "delivered" and new_status != "delivered":
@@ -863,7 +909,7 @@ def update_delivery_status(order_id):
             delivery.delivered_at = now
 
         if new_status == "delivered":
-            order.status = "fulfilled"
+            order.status = "settled"
         elif new_status in {"processing", "dispatched", "in_transit"}:
             if order.status == "pending":
                 order.status = "processing"

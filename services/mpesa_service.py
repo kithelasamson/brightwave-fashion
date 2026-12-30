@@ -180,7 +180,13 @@ def initiate_stk_push(order, phone):
             "Daraja requires a publicly reachable HTTPS callback URL."
         )
 
-    if not order or order.payment_status == "paid":
+    if not order:
+        raise ValueError("Order not found.")
+
+    if order.status == "cancelled":
+        raise ValueError("Cancelled orders cannot accept payment.")
+
+    if order.payment_status == "paid":
         raise ValueError("This order cannot accept another payment.")
 
     phone = normalize_kenyan_phone(phone)

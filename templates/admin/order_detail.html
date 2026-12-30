@@ -30,19 +30,30 @@
 </section>
 <section class="panel">
   <h2>Order fulfilment</h2>
+  {% if order.status not in ['cancelled', 'fulfilled', 'settled'] %}
   <form method="POST" action="{{ url_for('admin.update_order_status', order_id=order.id) }}" class="admin-update-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Order status</label>
-    <select name="status">{% for v in order_statuses %}
+    <select name="status">{% for v in editable_order_statuses %}
       <option value="{{ v }}" {% if order.status == v %}selected{% endif %}>{{ v|replace('_',' ')|title }}</option>
     {% endfor %}</select>
     <button class="button button-primary">Save order status</button>
   </form>
+  {% else %}
+  <p class="form-hint">This order is {{ order.status|replace('_',' ') }} and its status is locked.</p>
+  {% endif %}
   <p class="form-hint">Payment status cannot be changed manually here.</p>
 </section>
 <section class="panel">
   <h2>Delivery tracking</h2>
   {% if order.delivery %}
+  <p><strong>Delivery estimate:</strong>
+    {{ order.delivery.estimated_delivery_date.strftime('%d %b %Y %H:%M') if order.delivery.estimated_delivery_date else 'Pending verified payment' }}
+  </p>
+  <p><strong>Delivered:</strong>
+    {{ order.delivery.delivered_at.strftime('%d %b %Y %H:%M') if order.delivery.delivered_at else 'Not yet delivered' }}
+  </p>
+  {% if order.status not in ['cancelled', 'fulfilled', 'settled'] and order.delivery.delivery_status not in ['delivered', 'failed'] %}
   <form method="POST" action="{{ url_for('admin.update_delivery_status', order_id=order.id) }}" class="admin-update-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Delivery status</label>
@@ -57,6 +68,9 @@
     <textarea name="delivery_notes">{{ order.delivery.delivery_notes or '' }}</textarea>
     <button class="button button-primary">Save delivery details</button>
   </form>
+  {% else %}
+  <p class="form-hint">Delivery status is locked because this order is cancelled, failed, or complete.</p>
+  {% endif %}
   {% else %}<p>No delivery record exists.</p>{% endif %}
 </section>
 <section class="panel">

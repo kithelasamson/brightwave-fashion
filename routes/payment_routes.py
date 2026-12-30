@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 from flask import (
@@ -54,6 +54,10 @@ def initiate_mpesa(order_number, access_token):
 
     if order is None:
         abort(404)
+
+    if order.status == "cancelled":
+        flash("This order has been cancelled and cannot accept payment.", "danger")
+        return tracking_redirect(order)
 
     if order.payment_status == "paid":
         flash("This order has already been paid.", "success")
@@ -315,6 +319,14 @@ def mpesa_callback():
         }
 
         order.payment_status = "paid"
+
+        if order.status == "pending":
+            order.status = "processing"
+
+        if order.delivery and not order.delivery.estimated_delivery_date:
+            order.delivery.estimated_delivery_date = (
+                datetime.now(timezone.utc) + timedelta(hours=24)
+            )
 
         db.session.commit()
 
